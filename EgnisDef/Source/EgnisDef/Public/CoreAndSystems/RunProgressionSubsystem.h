@@ -8,6 +8,7 @@
 
 class UHeroDataAsset;
 class UBaseCard;
+class URelicDataAsset;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRunChanged);
 
@@ -87,6 +88,10 @@ public:
 	bool HealOneWound(FName HeroId);
 
 	//Reliquias
+
+	// Resuelve el identificador de la bolsa/equipo en el catalogo de reliquias.
+	UFUNCTION(BlueprintPure, Category = "Run|Relics")
+	URelicDataAsset* GetRelicData(FName RelicId) const;
 
 	//mete una reliquia en la bolsa (sin equipar)
 	UFUNCTION(BlueprintCallable, Category = "Run|Relics")

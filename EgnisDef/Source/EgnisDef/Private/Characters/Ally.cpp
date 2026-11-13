@@ -12,11 +12,15 @@
 #include "Abilities/EgnisAbilityLibrary.h"
 #include "CoreAndSystems/CombatLibrary.h"
 #include "Cards/EgnisCardSettings.h"
+#include "Components/RelicComponent.h"
+#include "CoreAndSystems/RunProgressionSubsystem.h"
+#include "Engine/GameInstance.h"
 
 AAlly::AAlly()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	MoveComp = CreateDefaultSubobject<UGridMovementComponent>(TEXT("MoveComp"));
+	RelicComp = CreateDefaultSubobject<URelicComponent>(TEXT("RelicComp"));
 
 	ModelMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ModelMesh"));
 	ModelMesh->SetupAttachment(GetCapsuleComponent());
@@ -42,6 +46,14 @@ void AAlly::BeginPlay()
 	{
 		ASC->GetGameplayAttributeValueChangeDelegate(UCharacterStatsAttributeSet::GetSpeedAttribute())
 			.AddUObject(this, &AAlly::OnSpeedChanged);
+	}
+
+	// Las reliquias se aplican tras inicializar GAS, la vida y el observador de Speed.
+	// Las invocaciones no representan una ficha equipada de la caravana.
+	if (!bIsSummon && HeroAsset && GetGameInstance())
+	{
+		RelicComp->InitializeFromRun(GetGameInstance()->GetSubsystem<URunProgressionSubsystem>(),
+			URunProgressionSubsystem::GetHeroId(HeroAsset));
 	}
 }
 

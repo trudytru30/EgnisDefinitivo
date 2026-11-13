@@ -3,6 +3,7 @@
 #include "Cards/BaseCard.h"                
 #include "Progression/EgnisProfileSubsystem.h"    
 #include "Engine/GameInstance.h"                 
+#include "Relics/EgnisRelicSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisRun, Log, All); 
 
@@ -225,6 +226,11 @@ bool URunProgressionSubsystem::HealOneWound(FName HeroId)
 }
 
 //Reliquias
+
+URelicDataAsset* URunProgressionSubsystem::GetRelicData(FName RelicId) const
+{
+	return GetDefault<UEgnisRelicSettings>()->FindRelicData(RelicId);
+}
 
 void URunProgressionSubsystem::AddRelic(FName RelicId)
 {
