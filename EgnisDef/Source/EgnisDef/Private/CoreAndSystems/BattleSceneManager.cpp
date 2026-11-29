@@ -10,6 +10,7 @@
 #include "Progression/RunModifierSubsystem.h"
 #include "Map/EventCombatSubsystem.h"
 #include "CoreAndSystems/CombatEnvironmentSubsystem.h"
+#include "Map/MapProgressionSubsystem.h"
 
 UBattleSceneManager::UBattleSceneManager()
 {
@@ -205,4 +206,43 @@ void UBattleSceneManager::OnCombatEnded(bool bPlayerWon)
 
 	HideHUD();
 	ShowRewardsUI(bPlayerWon);
+}
+
+bool UBattleSceneManager::CanReturnToMap() const
+{
+	if (CurrentPhase != EScenePhase::Rewards) return false;
+
+	const UWorld* World = GetWorld();
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	const UMapProgressionSubsystem* MapSub = GI ? GI->GetSubsystem<UMapProgressionSubsystem>() : nullptr;
+	return MapSub && !MapSub->GetReturnMap().IsNull() && !MapSub->GetCurrentNode().IsNone();
+}
+
+bool UBattleSceneManager::ReturnToMap()
+{
+	if (CurrentPhase != EScenePhase::Rewards)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[BattleSceneManager]: ReturnToMap solo se puede usar cuando el combate ha terminado."));
+		return false;
+	}
+
+	UWorld* World = GetWorld();
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	UMapProgressionSubsystem* MapSub = GI ? GI->GetSubsystem<UMapProgressionSubsystem>() : nullptr;
+	if (!MapSub || MapSub->GetReturnMap().IsNull())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[BattleSceneManager]: no se sabe a que mapa volver (el combate no se abrio desde el mapa)."));
+		return false;
+	}
+
+	// Si el nodo ya estaba completado (doble clic), no se hace nada mas
+	if (!MapSub->CompleteCurrentNode())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[BattleSceneManager]: no hay nodo en curso que completar."));
+		return false;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[BattleSceneManager]: volviendo al mapa."));
+	UGameplayStatics::OpenLevelBySoftObjectPtr(this, MapSub->GetReturnMap());
+	return true;
 }

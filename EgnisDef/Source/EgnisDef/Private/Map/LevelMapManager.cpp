@@ -8,6 +8,8 @@
 #include "CoreAndSystems/LevelDataAsset.h"
 #include "Map/CombatPoolSubsystem.h"
 #include "Map/PendingCombatSubsystem.h"
+#include "Misc/PackageName.h"
+#include "UObject/Package.h"
 
 void ALevelMapManager::BeginPlay()
 {
@@ -106,6 +108,22 @@ void ALevelMapManager::RefreshNodes()
     }
 }
 
+namespace
+{
+    // Ruta del mapa actual sin el prefijo de PIE, para poder volver a el desde otro nivel
+    TSoftObjectPtr<UWorld> MakeReturnMapPtr(const UWorld* World)
+    {
+        if (!World) return TSoftObjectPtr<UWorld>();
+        FString PackageName = World->GetOutermost()->GetName();
+        if (!World->StreamingLevelsPrefix.IsEmpty())
+        {
+            PackageName.ReplaceInline(*World->StreamingLevelsPrefix, TEXT(""));
+        }
+        const FString ShortName = FPackageName::GetShortName(PackageName);
+        return TSoftObjectPtr<UWorld>(FSoftObjectPath(FString::Printf(TEXT("%s.%s"), *PackageName, *ShortName)));
+    }
+}
+
 bool ALevelMapManager::TryEnterNode(FName NodeID)
 {
     if (!bInitialized || !Progression) return false;
@@ -142,6 +160,13 @@ bool ALevelMapManager::TryEnterNode(FName NodeID)
 
     if (bOpenLevelOnSelection && TargetLevel.IsNull()) return false;
     if (!Progression->TryEnterNode(NodeID)) return false;
+    
+    if (bOpenLevelOnSelection)
+    {
+        const TSoftObjectPtr<UWorld> ReturnMap = MakeReturnMapPtr(GetWorld());
+        Progression->SetReturnMap(ReturnMap);
+        UE_LOG(LogTemp, Log, TEXT("[Mapa] mapa de vuelta: %s"), *ReturnMap.ToString());
+    }
 
     // El combate pendiente es siempre el del nodo que se acaba de abrir (sin pool, no queda ninguno)
     if (UPendingCombatSubsystem* Pending = GetGameInstance()->GetSubsystem<UPendingCombatSubsystem>())

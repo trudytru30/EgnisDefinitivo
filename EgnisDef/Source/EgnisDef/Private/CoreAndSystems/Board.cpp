@@ -11,6 +11,8 @@
 #include "Abilities/EgnisAbilityLibrary.h"
 #include "CoreAndSystems/EgnisGameplayTags.h"
 #include "TimerManager.h"
+#include "Engine/GameInstance.h"
+#include "Map/PendingCombatSubsystem.h"
 
 void ABoard::GenerateBoard()
 {
@@ -21,6 +23,7 @@ void ABoard::GenerateBoard()
 		BuildFloor();
 		UE_LOG(LogTemp, Log, TEXT("[Board]: %s no tiene CurrentLevelData: se queda con su tamaño (%d x %d) y con lo colocado a mano en el mapa"),
 			*GetName(), BoardSizeX, BoardSizeY);
+		OnBoardGenerated();
 		return;
 	}
 
@@ -71,6 +74,7 @@ void ABoard::GenerateBoard()
 
 	UE_LOG(LogTemp, Log, TEXT("[Board]: Nivel %s cargado: %d x %d casillas, %d cosas encima de las casillas, %d enemigos"),
 		*CurrentLevelData->GetName(), BoardSizeX, BoardSizeY, SpawnedTileActors.Num(), SpawnedEnemies.Num());
+	OnBoardGenerated();
 }
 
 int32 ABoard::BuildFloor()
@@ -589,4 +593,30 @@ void ABoard::AdvanceFireTiles()
 	}
 
 	OnFireTilesChanged.Broadcast();
+}
+
+void ABoard::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+
+	// Antes de cualquier BeginPlay: asi DeployManager, Geyser, etc. ya ven el nivel correcto
+	ApplyPendingCombatLevel();
+}
+
+void ABoard::ApplyPendingCombatLevel()
+{
+	const UWorld* World = GetWorld();
+	if (!World || !World->IsGameWorld()) return;
+
+	const UGameInstance* GI = World->GetGameInstance();
+	const UPendingCombatSubsystem* Pending = GI ? GI->GetSubsystem<UPendingCombatSubsystem>() : nullptr;
+	if (!Pending || !Pending->HasPending()) return;
+
+	ULevelDataAsset* PendingLevel = Pending->GetLevelData();
+	UE_LOG(LogTemp, Log, TEXT("[Board]: %s usa el nivel pendiente del mapa %s (nodo %s) en vez de %s"),
+		*GetName(), *PendingLevel->GetName(), *Pending->GetNodeID().ToString(),
+		CurrentLevelData ? *CurrentLevelData->GetName() : TEXT("(ninguno)"));
+
+	CurrentLevelData = PendingLevel;
+	SyncSizeFromLevelData();
 }
