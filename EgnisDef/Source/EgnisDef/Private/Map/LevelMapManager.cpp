@@ -5,10 +5,19 @@
 #include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "CoreAndSystems/LevelDataAsset.h"
+#include "Map/CombatPoolSubsystem.h"
+#include "Map/PendingCombatSubsystem.h"
 
 void ALevelMapManager::BeginPlay()
 {
     Super::BeginPlay();
+    
+    if (UPendingCombatSubsystem* Pending = GetGameInstance()->GetSubsystem<UPendingCombatSubsystem>())
+    {
+        Pending->Clear();
+    }
+    
     Progression = GetGameInstance()->GetSubsystem<UMapProgressionSubsystem>();
     FString Error;
     if (!GraphDefinition)
@@ -106,9 +115,44 @@ bool ALevelMapManager::TryEnterNode(FName NodeID)
         if (IsValid(Node) && Node->Data.NodeID == NodeID) { Selected = Node; break; }
     }
     if (!Selected) return false;
-    const TSoftObjectPtr<UWorld> TargetLevel = Selected->Data.Level;
+    // TODO: antes era const; ahora puede rellenarse con la escena de combate por defecto de la zona
+    TSoftObjectPtr<UWorld> TargetLevel = Selected->Data.Level;
+
+    // Combate sin Level propio: escena por defecto de la zona + nivel sacado de la pool de su dificultad
+    ULevelDataAsset* PoolLevel = nullptr;
+    if (bOpenLevelOnSelection && TargetLevel.IsNull() && Selected->Data.NodeType == EMapNodeType::Combat)
+    {
+        // Un nodo bloqueado no debe gastar la pool
+        if (!Progression->IsNodeAccessible(NodeID)) return false;
+
+        UCombatPoolSubsystem* CombatPool = GetGameInstance()->GetSubsystem<UCombatPoolSubsystem>();
+        if (!GraphDefinition || !GraphDefinition->GetDefaultCombatScene(Selected->Data.Section, TargetLevel))
+        {
+            UE_LOG(LogTemp, Error, TEXT("[Mapa] nodo %s: no hay escena de combate por defecto para la zona %d (DefaultCombatScenes del grafo)."),
+                *NodeID.ToString(), static_cast<int32>(Selected->Data.Section));
+            return false;
+        }
+        if (!CombatPool || !CombatPool->ResolveLevelForNode(NodeID, Selected->Data.DifficultyLevel, PoolLevel))
+        {
+            UE_LOG(LogTemp, Error, TEXT("[Mapa] nodo %s: la pool de combates no ha dado ningun nivel para la dificultad %d."),
+                *NodeID.ToString(), Selected->Data.DifficultyLevel);
+            return false;
+        }
+    }
+
     if (bOpenLevelOnSelection && TargetLevel.IsNull()) return false;
     if (!Progression->TryEnterNode(NodeID)) return false;
+
+    // El combate pendiente es siempre el del nodo que se acaba de abrir (sin pool, no queda ninguno)
+    if (UPendingCombatSubsystem* Pending = GetGameInstance()->GetSubsystem<UPendingCombatSubsystem>())
+    {
+        Pending->Clear();
+        if (PoolLevel)
+        {
+            Pending->SetPending(PoolLevel, NodeID, Selected->Data.DifficultyLevel);
+        }
+    }
+
     OnNodeSelected(Selected);
     if (bOpenLevelOnSelection) UGameplayStatics::OpenLevelBySoftObjectPtr(this, TargetLevel);
     return true;
