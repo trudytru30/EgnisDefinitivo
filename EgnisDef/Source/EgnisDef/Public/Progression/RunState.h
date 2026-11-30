@@ -10,7 +10,6 @@ namespace EgnisRun
 {
 	constexpr int32 MaxWoundsPerHero = 3;
 	constexpr int32 MaxRelicsPerHero = 1;//mirar md
-	constexpr int32 MaxCampfire = 3;
 
 	//Heridas posibles (Notion > Personajes > Heridas)
 	//Cada herida tiene un efecto distinto y se puede tener solo una copia de cada una

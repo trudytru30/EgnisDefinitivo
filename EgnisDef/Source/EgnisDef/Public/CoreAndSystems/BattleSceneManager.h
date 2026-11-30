@@ -67,6 +67,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Scene Director|Flow")
 	bool CanReturnToMap() const;
 
+	//True si este combate ha terminado la run (para enseñar la pantalla de fin de run)
+	UFUNCTION(BlueprintPure, Category = "Scene Director|Flow")
+	bool IsRunOver() const { return bRunOver; }
+
 	UFUNCTION()
 	void OnCombatEnded(bool bPlayerWon);
 
@@ -108,4 +112,11 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Scene Manager")
 	UDeckManager* DeckManager;
+
+private:
+	bool bLastCombatWon = false;
+	bool bRunOver = false;
+
+	//evita salir dos veces con un doble clic
+	bool bLeavingCombat = false;
 };

@@ -121,6 +121,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Run|Campfire")
 	int32 GetCampfire() const { return Campfire; }
 
+	//máximo de llamas (Project Settings > Egnis > Recompensas)
+	UFUNCTION(BlueprintPure, Category = "Run|Campfire")
+	static int32 GetMaxCampfire();
+
 	//resta una llama (combate perdido). Si llega a 0 termina la run
 	//devuelve true si la run ha terminado
 	UFUNCTION(BlueprintCallable, Category = "Run|Campfire")
@@ -168,7 +172,7 @@ private:
 	int32 Bones = 0;
 
 	UPROPERTY()
-	int32 Campfire = EgnisRun::MaxCampfire;
+	int32 Campfire = 3; //al empezar una run se pone a GetMaxCampfire()
 
 	UPROPERTY()
 	TArray<FDeckEntry> Deck;

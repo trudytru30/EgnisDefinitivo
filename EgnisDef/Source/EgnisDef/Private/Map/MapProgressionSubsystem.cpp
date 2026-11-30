@@ -140,6 +140,8 @@ void UMapProgressionSubsystem::ResetProgress()
 {
     CompletedNodes.Empty();
     CurrentNodeID = NAME_None;
+    PreviousNodeID = NAME_None;
+    bCurrentNodeFailed = false;
     OnProgressChanged.Broadcast();
 }
 
@@ -147,7 +149,8 @@ bool UMapProgressionSubsystem::IsNodeAccessible(FName NodeID) const
 {
     if (!Graph.Contains(NodeID) || CompletedNodes.Contains(NodeID)) return false;
     if (CurrentNodeID.IsNone()) return NodeID == RootID;
-    if (!CompletedNodes.Contains(CurrentNodeID)) return false;
+    //si se ha perdido en el nodo actual, solo se puede repetir ese
+    if (!CompletedNodes.Contains(CurrentNodeID)) return bCurrentNodeFailed && NodeID == CurrentNodeID;
     const FMapNodeData* Current = Graph.Find(CurrentNodeID);
     return Current && Current->NextNodes.Contains(NodeID);
 }
@@ -155,7 +158,7 @@ bool UMapProgressionSubsystem::IsNodeAccessible(FName NodeID) const
 EMapNodeState UMapProgressionSubsystem::GetNodeState(FName NodeID) const
 {
     if (CompletedNodes.Contains(NodeID)) return EMapNodeState::Completed;
-    if (Graph.Contains(NodeID) && NodeID == CurrentNodeID) return EMapNodeState::InProgress;
+    if (Graph.Contains(NodeID) && NodeID == CurrentNodeID && !bCurrentNodeFailed) return EMapNodeState::InProgress;
     return IsNodeAccessible(NodeID) ? EMapNodeState::Available : EMapNodeState::Locked;
 }
 
@@ -173,6 +176,8 @@ bool UMapProgressionSubsystem::GetNodeData(FName NodeID, FMapNodeData& Data) con
 bool UMapProgressionSubsystem::TryEnterNode(FName NodeID)
 {
     if (!IsNodeAccessible(NodeID)) return false;
+    if (NodeID != CurrentNodeID) PreviousNodeID = CurrentNodeID; //al repetir no cambia
+    bCurrentNodeFailed = false;
     CurrentNodeID = NodeID;
     OnProgressChanged.Broadcast();
     return true;
@@ -181,7 +186,29 @@ bool UMapProgressionSubsystem::TryEnterNode(FName NodeID)
 bool UMapProgressionSubsystem::CompleteCurrentNode()
 {
     if (CurrentNodeID.IsNone() || !Graph.Contains(CurrentNodeID) || CompletedNodes.Contains(CurrentNodeID)) return false;
+    bCurrentNodeFailed = false;
     CompletedNodes.Add(CurrentNodeID);
+    OnProgressChanged.Broadcast();
+    return true;
+}
+
+bool UMapProgressionSubsystem::FailCurrentNode(bool bAllowOtherNodes)
+{
+    if (CurrentNodeID.IsNone() || !Graph.Contains(CurrentNodeID)
+        || CompletedNodes.Contains(CurrentNodeID) || bCurrentNodeFailed) return false;
+
+    UE_LOG(LogTemp, Log, TEXT("[Mapa] nodo %s no superado: %s."), *CurrentNodeID.ToString(),
+        bAllowOtherNodes ? TEXT("se puede repetir o elegir otro camino") : TEXT("hay que repetirlo"));
+
+    if (bAllowOtherNodes)
+    {
+        //Se vuelve al nodo anterior (ya completado, o ninguno si era el primero)
+        CurrentNodeID = PreviousNodeID;
+    }
+    else
+    {
+        bCurrentNodeFailed = true;
+    }
     OnProgressChanged.Broadcast();
     return true;
 }

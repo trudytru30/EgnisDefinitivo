@@ -40,6 +40,11 @@ public:
     // Call after winning a battle / resolving an event, before returning to the map.
     UFUNCTION(BlueprintCallable, Category="Map")
     bool CompleteCurrentNode();
+
+    //Al perder: deja el nodo actual sin superar para poder repetirlo
+    //bAllowOtherNodes = true: tambien se puede elegir otro camino
+    UFUNCTION(BlueprintCallable, Category="Map")
+    bool FailCurrentNode(bool bAllowOtherNodes);
     
     // Mapa al que se vuelve tras un combate o evento (lo fija el LevelMapManager al entrar en un nodo)
     void SetReturnMap(const TSoftObjectPtr<UWorld>& InReturnMap) { ReturnMap = InReturnMap; }
@@ -65,4 +70,10 @@ private:
     FName CurrentNodeID;
     
     TSoftObjectPtr<UWorld> ReturnMap;
+
+    //Nodo desde el que se entro en el actual
+    FName PreviousNodeID;
+
+    //true = se ha perdido en el nodo actual y se puede volver a entrar
+    bool bCurrentNodeFailed = false;
 };
