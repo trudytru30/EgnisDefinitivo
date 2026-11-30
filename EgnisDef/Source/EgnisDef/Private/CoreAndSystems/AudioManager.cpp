@@ -116,8 +116,6 @@ void UAudioManager::SetMusicParameter(FName ParameterName, float Value)
 	}
 	UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Parametro de musica %s = %.2f"), *ParameterName.ToString(), Value);
 	
-	LastMusicParameterValues.Add(ParameterName, Value);
-	
 	UFMODBlueprintStatics::SetGlobalParameterByName(ParameterName, Value);
 }
 
@@ -126,68 +124,6 @@ void UAudioManager::SetTeamHealthRatio(float Ratio)
 	if (AudioData)
 	{
 		SetMusicParameter(AudioData->TeamHealthParameter, FMath::Clamp(Ratio, 0.0f, 1.0f));
-	}
-}
-
-void UAudioManager::SetMusicParameterIfChanged(FName ParameterName, float Value, float Tolerance)
-{
-	if (ParameterName.IsNone())
-	{
-		return;
-	}
-
-	if (const float* Last = LastMusicParameterValues.Find(ParameterName))
-	{
-		// En 0 y 1 (y en contadores) cualquier cambio cuenta; entre medias se ignora lo menor que Tolerance
-		const bool bAtEnd = Value <= 0.f || Value >= 1.f;
-		if (FMath::Abs(*Last - Value) < (bAtEnd ? KINDA_SMALL_NUMBER : Tolerance))
-		{
-			return;
-		}
-	}
-	SetMusicParameter(ParameterName, Value);
-}
-
-void UAudioManager::SetEnemyHealthRatio(float Ratio)
-{
-	if (AudioData)
-	{
-		SetMusicParameterIfChanged(AudioData->EnemyHealthParameter, FMath::Clamp(Ratio, 0.0f, 1.0f));
-	}
-}
-
-void UAudioManager::SetUnitsAlive(int32 Allies, int32 Enemies)
-{
-	if (AudioData)
-	{
-		SetMusicParameterIfChanged(AudioData->AlliesAliveParameter, static_cast<float>(Allies));
-		SetMusicParameterIfChanged(AudioData->EnemiesAliveParameter, static_cast<float>(Enemies));
-	}
-}
-
-void UAudioManager::SetTimeRemainingRatio(float Ratio)
-{
-	if (AudioData)
-	{
-		SetMusicParameterIfChanged(AudioData->TimeRemainingParameter, FMath::Clamp(Ratio, 0.0f, 1.0f));
-	}
-}
-
-void UAudioManager::SetBossActive(bool bActive)
-{
-	if (AudioData)
-	{
-		SetMusicParameterIfChanged(AudioData->BossActiveParameter, bActive ? 1.0f : 0.0f);
-	}
-}
-
-void UAudioManager::SetMapState(EMapSection Section, EMapNodeType NodeType, int32 Difficulty)
-{
-	if (AudioData)
-	{
-		SetMusicParameter(AudioData->MapSectionParameter, static_cast<float>(static_cast<int32>(Section)));
-		SetMusicParameter(AudioData->MapNodeTypeParameter, static_cast<float>(static_cast<int32>(NodeType)));
-		SetMusicParameter(AudioData->MapDifficultyParameter, static_cast<float>(Difficulty));
 	}
 }
 // ──────────────────────────────────────── FMOD ────────────────────────────────────────

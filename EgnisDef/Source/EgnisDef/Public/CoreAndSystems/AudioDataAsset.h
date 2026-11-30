@@ -60,39 +60,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music")
 	FName TeamHealthParameter;
 	
-	// Parametros globales extra de la musica vertical: nombre exacto del parametro GLOBAL en FMOD. Vacio = no se manda.
-	// Vida restante de los enemigos (1 = al empezar el combate, 0 = todos muertos)
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music|Combate")
-	FName EnemyHealthParameter;
-
-	// Numero de enemigos vivos
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music|Combate")
-	FName EnemiesAliveParameter;
-
-	// Numero de aliados vivos (las invocaciones no cuentan)
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music|Combate")
-	FName AlliesAliveParameter;
-
-	// Tiempo restante del combate: 1 = completo, 0 = se acaba. Nunca pasa de 1 aunque haya tiempo extra
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music|Combate")
-	FName TimeRemainingParameter;
-
-	// 1 mientras haya un jefe vivo (Daewa o Ghol), 0 si no
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music|Combate")
-	FName BossActiveParameter;
-
-	// Zona del nodo elegido en el mapa: 0 primera, 1 segunda, 2 tercera
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music|Mapa")
-	FName MapSectionParameter;
-
-	// Tipo del nodo elegido: 0 Combate, 1 Jefe, 2 Campamento, 3 Evento, 4 Mision, 5 Tienda
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music|Mapa")
-	FName MapNodeTypeParameter;
-
-	// Dificultad (numero) del nodo elegido
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music|Mapa")
-	FName MapDifficultyParameter;
-	
 	virtual void PostInitProperties() override;
 	virtual void PostLoad() override;
 

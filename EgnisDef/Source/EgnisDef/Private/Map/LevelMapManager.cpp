@@ -10,6 +10,8 @@
 #include "Map/PendingCombatSubsystem.h"
 #include "Misc/PackageName.h"
 #include "UObject/Package.h"
+#include "CoreAndSystems/AudioManager.h"
+#include "CoreAndSystems/AudioDataAsset.h"
 
 void ALevelMapManager::BeginPlay()
 {
@@ -43,6 +45,18 @@ void ALevelMapManager::BeginPlay()
     }
     Progression->OnProgressChanged.AddDynamic(this, &ALevelMapManager::RefreshNodes);
     RefreshNodes();
+    
+    if (UAudioManager* AM = GetGameInstance()->GetSubsystem<UAudioManager>())
+    {
+        // Si el juego empieza en el mapa no hay GameManager: se cargan aqui los datos de audio
+        if (!AM->GetAudioData() && AudioData)
+        {
+            AM->SetAudioData(AudioData);
+        }
+        AM->StartFMODMusic(); // si ya suena no hace nada
+        AM->PlayTrigger(EEgnisAudioTrigger::MapEntered);
+    }
+    
     if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
     {
         PC->bShowMouseCursor = true;
@@ -142,6 +156,12 @@ bool ALevelMapManager::TryEnterNode(FName NodeID)
     {
         // Un nodo bloqueado no debe gastar la pool
         if (!Progression->IsNodeAccessible(NodeID)) return false;
+        
+        // Musica: tipo, zona y dificultad del nodo elegido quedan como parametros globales para el nivel que se abre
+        if (UAudioManager* AM = GetGameInstance()->GetSubsystem<UAudioManager>())
+        {
+            AM->SetMapState(Selected->Data.Section, Selected->Data.NodeType, Selected->Data.DifficultyLevel);
+        }
 
         UCombatPoolSubsystem* CombatPool = GetGameInstance()->GetSubsystem<UCombatPoolSubsystem>();
         if (!GraphDefinition || !GraphDefinition->GetDefaultCombatScene(Selected->Data.Section, TargetLevel))

@@ -7,7 +7,6 @@
 class AMapNode;
 class UMapGraphDataAsset;
 class UMapProgressionSubsystem;
-class UAudioDataAsset;
 
 UCLASS(Blueprintable)
 class EGNISDEF_API ALevelMapManager : public AActor
@@ -26,10 +25,6 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Map")
     bool bOpenLevelOnSelection = true;
-    
-    // Datos de audio por si el juego empieza en el mapa. Si ya hay unos cargados no hace nada.
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Map|Audio")
-    TObjectPtr<UAudioDataAsset> AudioData;
 
     UFUNCTION(BlueprintCallable, Category="Map")
     bool TryEnterNode(FName NodeID);
