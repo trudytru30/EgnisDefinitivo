@@ -7,6 +7,8 @@
 // Nativo en vez de definido en Project Settings: se registra solo al arrancar, sin
 // necesidad de tocar ninguna configuración del editor.
 EGNISDEF_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Data_Damage);
+// Bonificacion aditiva de movimiento configurada por quien aplica el efecto.
+EGNISDEF_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Data_MovementBonus);
 // Un tag por estado alterado. Mientras el estado esta activo, el tag esta en el ASC del personaje,
 // asi que se puede consultar con HasMatchingGameplayTag.
 EGNISDEF_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Status_Burn);

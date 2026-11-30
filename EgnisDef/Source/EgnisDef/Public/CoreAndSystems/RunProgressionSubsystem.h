@@ -8,6 +8,7 @@
 
 class UHeroDataAsset;
 class UBaseCard;
+class URelicDataAsset;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRunChanged);
 
@@ -88,6 +89,10 @@ public:
 
 	//Reliquias
 
+	// Resuelve el identificador de la bolsa/equipo en el catalogo de reliquias.
+	UFUNCTION(BlueprintPure, Category = "Run|Relics")
+	URelicDataAsset* GetRelicData(FName RelicId) const;
+
 	//mete una reliquia en la bolsa (sin equipar)
 	UFUNCTION(BlueprintCallable, Category = "Run|Relics")
 	void AddRelic(FName RelicId);
@@ -120,6 +125,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Run|Campfire")
 	int32 GetCampfire() const { return Campfire; }
+
+	//máximo de llamas (Project Settings > Egnis > Recompensas)
+	UFUNCTION(BlueprintPure, Category = "Run|Campfire")
+	static int32 GetMaxCampfire();
 
 	//resta una llama (combate perdido). Si llega a 0 termina la run
 	//devuelve true si la run ha terminado
@@ -168,7 +177,7 @@ private:
 	int32 Bones = 0;
 
 	UPROPERTY()
-	int32 Campfire = EgnisRun::MaxCampfire;
+	int32 Campfire = 3; //al empezar una run se pone a GetMaxCampfire()
 
 	UPROPERTY()
 	TArray<FDeckEntry> Deck;
