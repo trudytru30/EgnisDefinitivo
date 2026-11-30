@@ -58,6 +58,7 @@ bool FRelicEquipmentTest::RunTest(const FString& Parameters)
 	AAlly* Ally = World->SpawnActor<AAlly>();
 	if (!TestNotNull(TEXT("Ally"), Ally)) return false;
 	URelicComponent* Component = Ally->RelicComp;
+	if (!TestNotNull(TEXT("Ally relic component created"), Component)) return false;
 	UAbilitySystemComponent* ASC = Ally->GetAbilitySystemComponent();
 	TestFalse(TEXT("Wait for initialized actor info"), Component->InitializeFromRun(Run, HeroId));
 	// El mundo de prueba no arranca el ciclo de juego: inicializamos GAS para registrar los AttributeSets.
@@ -115,6 +116,7 @@ bool FRelicEquipmentTest::RunTest(const FString& Parameters)
 
 	AAlly* Redeployed = World->SpawnActor<AAlly>();
 	if (!TestNotNull(TEXT("Redeployed hero"), Redeployed)) return false;
+	if (!TestNotNull(TEXT("Redeployed relic component created"), Redeployed->RelicComp.Get())) return false;
 	UAbilitySystemComponent* RedeployedASC = Redeployed->GetAbilitySystemComponent();
 	RedeployedASC->InitializeComponent();
 	if (!TestNotNull(TEXT("Redeployed stats registered in GAS"), RedeployedASC->GetSet<UCharacterStatsAttributeSet>())) return false;
