@@ -5,6 +5,9 @@
 #include "CoreAndSystems/CombatLibrary.h"
 #include "Components/StatusEffectComponent.h"
 #include "Environment/ObstacleBase.h"
+#include "Environment/ExplosiveObstacle.h"
+#include "Abilities/EgnisAbilityLibrary.h"
+#include "CoreAndSystems/EgnisGameplayTags.h"
 
 UGridMovementComponent::UGridMovementComponent(){}
 
@@ -518,23 +521,29 @@ void UGridMovementComponent::AddDiagonalPlusRing1Tiles(const FTileCoord& Current
 
 bool UGridMovementComponent::CanPassThroughTile(const FTileCoord& Tile) const
 {
-	// Escurridizo: Se puede atravesar una casilla ocupada por un obstaculo
 	const ACharacterBase* Mover = Cast<ACharacterBase>(GetOwner());
-	if (!Mover || !Mover->StatusComp || !BoardActor
-		|| !Mover->StatusComp->HasStatus(EStatusType::Status_Elusive))
+	if (!Mover || !BoardActor)
 	{
 		return false;
 	}
 
-	// GetTileOccupant da nullptr en huecos (Void) y fuera del tablero: esos nunca se atraviesan
 	const AActor* Occupant = BoardActor->GetTileOccupant(Tile);
 	if (!Occupant)
 	{
 		return false;
 	}
-	if (Occupant->IsA<AObstacleBase>())
+	const bool bElusive = Mover->StatusComp && Mover->StatusComp->HasStatus(EStatusType::Status_Elusive);
+	if (bElusive)
 	{
-		return true;
+		// Conserva las reglas propias de Escurridizo, incluido su permiso opcional sobre unidades.
+		return Occupant->IsA<AObstacleBase>()
+			|| (Mover->StatusComp->bElusiveAlsoPassesUnits && Occupant->IsA<ACharacterBase>());
 	}
-	return Mover->StatusComp->bElusiveAlsoPassesUnits && Occupant->IsA<ACharacterBase>();
+
+	// Las botas permiten cruzar rocas/troncos; no conceden Escurridizo ni inmunidad a peligros.
+	const ETileType Type = BoardActor->GetTileType(Tile);
+	return UEgnisAbilityLibrary::HasRule(Mover, TAG_Rule_Movement_PassBasicObstacles)
+		&& BoardActor->IsInside(Tile) && !BoardActor->IsTileBlocked(Tile)
+		&& Type != ETileType::Void && Type != ETileType::DamagingObstacle && Type != ETileType::ExplosiveObstacle
+		&& Occupant->IsA<AObstacleBase>() && !Occupant->IsA<AExplosiveObstacle>();
 }
