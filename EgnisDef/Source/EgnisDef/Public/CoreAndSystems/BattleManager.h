@@ -98,7 +98,13 @@ private:
 	// Salud actual de los aliados respecto a la suma de sus vidas maximas al empezar el combate (0 a 1).
 	// Los aliados muertos cuentan como 0.
 	float GetTeamHealthRatio() const;
-
+	
+	// Vida restante de los enemigos respecto a la suma de sus vidas maximas al empezar el combate (0 a 1)
+	float GetEnemyHealthRatio() const;
+	
+	// Manda a la musica el estado del combate: salud de ambos bandos, unidades vivas y jefe
+	void SendCombatMusicState();
+	
 	void OnEnemyPhaseFinished();
 
 	UFUNCTION()
@@ -122,6 +128,9 @@ private:
 	
 	// Suma de la vida maxima de los aliados al empezar el combate (referencia de GetTeamHealthRatio)
 	float InitialTeamMaxHealth = 0.0f;
+	// Suma de la vida maxima de los enemigos al empezar el combate (referencia de GetEnemyHealthRatio)
+	float InitialEnemyMaxHealth = 0.0f;
+	
 	UPROPERTY()
 	TObjectPtr<UEnemyTurnDirector> EnemyTurnDirector;
 
