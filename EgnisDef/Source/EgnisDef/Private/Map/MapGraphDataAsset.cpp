@@ -33,6 +33,18 @@ bool UMapGraphDataAsset::ValidateDefinition(FString& Error) const
     return UMapProgressionSubsystem::ValidateMapDefinition(MapID, Definitions, RootNodeID, Error);
 }
 
+bool UMapGraphDataAsset::GetDefaultCombatScene(EMapSection Section, TSoftObjectPtr<UWorld>& OutScene) const
+{
+    const TSoftObjectPtr<UWorld>* Found = DefaultCombatScenes.Find(Section);
+    if (!Found || Found->IsNull())
+    {
+        OutScene.Reset();
+        return false;
+    }
+    OutScene = *Found;
+    return true;
+}
+
 #if WITH_EDITOR
 EDataValidationResult UMapGraphDataAsset::IsDataValid(FDataValidationContext& Context) const
 {

@@ -40,6 +40,12 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Map", meta=(TitleProperty="Data.NodeID"))
     TArray<FMapNodeDefinition> Nodes;
+    
+    // Escena de combate que se abre en los nodos Combat sin Level propio, según la zona (Section) del nodo
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Map")
+    TMap<EMapSection, TSoftObjectPtr<UWorld>> DefaultCombatScenes;
+
+    bool GetDefaultCombatScene(EMapSection Section, TSoftObjectPtr<UWorld>& OutScene) const;
 
     UFUNCTION(BlueprintCallable, Category="Map")
     bool ValidateDefinition(FString& Error) const;

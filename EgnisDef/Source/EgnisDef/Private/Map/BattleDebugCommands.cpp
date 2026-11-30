@@ -29,3 +29,17 @@ static FAutoConsoleCommandWithWorldAndArgs GEgnisBattleEndCmd(
 		UE_LOG(LogEgnisBattleCmd, Log, TEXT("Egnis.Battle.End: terminando el combate (%s)."), bWin ? TEXT("victoria") : TEXT("derrota"));
 		BM->EndBattle(bWin);
 	}));
+static FAutoConsoleCommandWithWorldAndArgs GEgnisBattleReturnCmd(
+	TEXT("Egnis.Battle.Return"),
+	TEXT("Vuelve al mapa cuando el combate ya ha terminado (completa el nodo en curso)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+	{
+		const AGameManager* GM = World ? Cast<AGameManager>(World->GetAuthGameMode()) : nullptr;
+		UBattleSceneManager* BSM = GM ? GM->GetBattleSceneManager() : nullptr;
+		if (!BSM)
+		{
+			UE_LOG(LogEgnisBattleCmd, Warning, TEXT("Egnis.Battle.Return: no hay combate en este nivel."));
+			return;
+		}
+		BSM->ReturnToMap();
+	}));

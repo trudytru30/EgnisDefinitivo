@@ -40,6 +40,10 @@ public:
     // Call after winning a battle / resolving an event, before returning to the map.
     UFUNCTION(BlueprintCallable, Category="Map")
     bool CompleteCurrentNode();
+    
+    // Mapa al que se vuelve tras un combate o evento (lo fija el LevelMapManager al entrar en un nodo)
+    void SetReturnMap(const TSoftObjectPtr<UWorld>& InReturnMap) { ReturnMap = InReturnMap; }
+    const TSoftObjectPtr<UWorld>& GetReturnMap() const { return ReturnMap; }
 
     UPROPERTY(BlueprintAssignable, Category="Map")
     FMapProgressChanged OnProgressChanged;
@@ -59,4 +63,6 @@ private:
 
     UPROPERTY()
     FName CurrentNodeID;
+    
+    TSoftObjectPtr<UWorld> ReturnMap;
 };
