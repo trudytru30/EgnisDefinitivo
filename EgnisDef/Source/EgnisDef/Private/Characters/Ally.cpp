@@ -48,6 +48,9 @@ void AAlly::BeginPlay()
 	{
 		ASC->GetGameplayAttributeValueChangeDelegate(UCharacterStatsAttributeSet::GetSpeedAttribute())
 			.AddUObject(this, &AAlly::OnSpeedChanged);
+		// Equipar o retirar un permiso de terreno no cambia Speed, pero si el alcance en el rio.
+		ASC->RegisterGameplayTagEvent(TAG_Rule_Movement_IgnoreRiverPenalty, EGameplayTagEventType::NewOrRemoved)
+			.AddUObject(this, &AAlly::OnRiverMovementRuleChanged);
 	}
 	
 	// Ralentizado: al aplicarse o caducar un estado hay que recalcular el movimiento
@@ -71,6 +74,11 @@ void AAlly::OnSpeedChanged(const FOnAttributeChangeData& Data)
 }
 
 void AAlly::OnStatusesChanged()
+{
+	RefreshMoveRange();
+}
+
+void AAlly::OnRiverMovementRuleChanged(FGameplayTag Tag, int32 NewCount)
 {
 	RefreshMoveRange();
 }
