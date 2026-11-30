@@ -148,6 +148,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|AI")
 	int32 TurnOrder = 0;
 
+	//Si puede moverse en diagonal (cada paso en diagonal cuesta 1 de movimiento, como uno recto).
+	//No corta esquinas: no pasa en diagonal entre dos casillas si una de ellas es obstaculo o hueco.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Movement")
+	bool bCanMoveDiagonally = true;
+
 	//Segundos que tarda en pasar de una casilla a la siguiente (0 = se teletransporta como antes)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Movement", meta = (ClampMin = "0.0"))
 	float SecondsPerTile = 0.25f; 
