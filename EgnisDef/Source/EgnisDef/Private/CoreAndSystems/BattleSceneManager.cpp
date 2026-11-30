@@ -11,7 +11,9 @@
 #include "Map/EventCombatSubsystem.h"
 #include "CoreAndSystems/CombatEnvironmentSubsystem.h"
 #include "Map/MapProgressionSubsystem.h"
-#include "Progression/CombatRewardSubsystem.h"
+#include "Progression/RewardManager.h"
+#include "Progression/RewardScreenWidget.h"
+#include "Blueprint/UserWidget.h"
 #include "Progression/EgnisRewardSettings.h"
 
 UBattleSceneManager::UBattleSceneManager()
@@ -34,6 +36,9 @@ void UBattleSceneManager::Initialize()
 	check(BattleManager);
 	BattleManager->SetDeckManager(DeckManager);
 	BattleManager->SetEnemyTurnSettings(EnemyTurnSettings);
+
+	RewardManager = NewObject<URewardManager>(this);
+	RewardManager->Initialize();
 
 	// Nos suscribimos al final del combate
 	BattleManager->OnBattleEndedEvent.AddDynamic(this, &UBattleSceneManager::OnCombatEnded);
@@ -93,6 +98,18 @@ void UBattleSceneManager::StartCombatPhase()
 	TArray<UBaseCard*> DeckToUse;
 	UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 	URunProgressionSubsystem* Run = GameInstance ? GameInstance->GetSubsystem<URunProgressionSubsystem>() : nullptr;
+
+	if (Run && Run->IsRunActive() && Run->GetDeck().Num() == 0 && InitialDeck.Num() > 0)
+	{
+		for (UBaseCard* Card : InitialDeck)
+		{
+			if (Card)
+			{
+				Run->AddCardToDeck(Card);
+			}
+		}
+		UE_LOG(LogTemp, Log, TEXT("[BattleSceneManager]: La run no tenia mazo: empieza con InitialDeck (%d cartas)"), Run->GetDeck().Num());
+	}
 
 	if (Run && Run->IsRunActive() && Run->GetDeck().Num() > 0)
 	{
@@ -248,16 +265,16 @@ void UBattleSceneManager::OnCombatEnded(bool bPlayerWon)
 	bRunOver = bRunWasActive && !Run->IsRunActive();
 
 	//huesos y cartas. Antes de ShowRewardsUI para que la pantalla ya tenga los datos
-	if (UWorld* RewardWorld = GetWorld())
+	if (RewardManager)
 	{
-		if (UCombatRewardSubsystem* Rewards = RewardWorld->GetSubsystem<UCombatRewardSubsystem>())
-		{
-			Rewards->GrantCombatReward(bPlayerWon, HeroesAlive, DeployedHeroIds);
-		}
+		RewardManager->GrantCombatReward(bPlayerWon, HeroesAlive, DeployedHeroIds);
 	}
 
 	HideHUD();
-	ShowRewardsUI(bPlayerWon);
+	if (!ShowRewardScreen())
+	{
+		ShowRewardsUI(bPlayerWon);
+	}
 }
 
 bool UBattleSceneManager::CanReturnToMap() const
@@ -267,8 +284,7 @@ bool UBattleSceneManager::CanReturnToMap() const
 	const UWorld* World = GetWorld();
 
 	//falta elegir carta
-	const UCombatRewardSubsystem* Rewards = World ? World->GetSubsystem<UCombatRewardSubsystem>() : nullptr;
-	if (Rewards && Rewards->IsBlockingExit()) return false;
+	if (RewardManager && RewardManager->IsBlockingExit()) return false;
 
 	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
 	const UMapProgressionSubsystem* MapSub = GI ? GI->GetSubsystem<UMapProgressionSubsystem>() : nullptr;
@@ -296,8 +312,7 @@ bool UBattleSceneManager::ReturnToMap()
 	UWorld* World = GetWorld();
 
 	//falta elegir carta
-	const UCombatRewardSubsystem* Rewards = World ? World->GetSubsystem<UCombatRewardSubsystem>() : nullptr;
-	if (Rewards && Rewards->IsBlockingExit())
+	if (RewardManager && RewardManager->IsBlockingExit())
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[BattleSceneManager]: antes de salir hay que decidir la carta."));
 		return false;
@@ -356,5 +371,42 @@ bool UBattleSceneManager::ReturnToMap()
 	UE_LOG(LogTemp, Log, TEXT("[BattleSceneManager]: volviendo al mapa (nodo %s)."),
 		bCompleteNode ? TEXT("superado") : TEXT("NO superado"));
 	UGameplayStatics::OpenLevelBySoftObjectPtr(this, MapSub->GetReturnMap());
+	return true;
+}
+
+bool UBattleSceneManager::ContinueFromRewards()
+{
+	if (CurrentPhase != EScenePhase::Rewards || bLeavingCombat)
+	{
+		return false;
+	}
+
+	if (RewardManager)
+	{
+		RewardManager->ConfirmSelection();
+	}
+	return ReturnToMap();
+}
+
+bool UBattleSceneManager::ShowRewardScreen()
+{
+	if (RewardScreen)
+	{
+		return true;
+	}
+	if (!RewardScreenClass)
+	{
+		return false;
+	}
+
+	APlayerController* PlayerController = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	RewardScreen = PlayerController ? CreateWidget<URewardScreenWidget>(PlayerController, RewardScreenClass) : nullptr;
+	if (!RewardScreen)
+	{
+		return false;
+	}
+
+	RewardScreen->Setup(this);
+	RewardScreen->AddToViewport(RewardScreenZOrder);
 	return true;
 }

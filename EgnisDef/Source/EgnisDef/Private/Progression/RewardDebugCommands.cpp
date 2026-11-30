@@ -5,23 +5,34 @@
 //Egnis.Reward.Dump -> recompensa y cartas de este combate
 //Egnis.Reward.Choose <N> -> elige la carta N (empieza en 0)
 //Egnis.Reward.Skip -> no elige ninguna
+//Egnis.Reward.Select <N> -> selecciona o deselecciona la carta N, como el clic en la pantalla
+//Egnis.Reward.Continue -> como el boton Continuar: se queda la seleccionada y vuelve al mapa
 //Terminar el combate: Egnis.Battle.End win / lose. Salir: Egnis.Battle.Return
 
 #include "Cards/BaseCard.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
-#include "Progression/CombatRewardSubsystem.h"
+#include "CoreAndSystems/BattleSceneManager.h"
+#include "CoreAndSystems/GameManager.h"
+#include "Progression/RewardManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisRewardCmd, Log, All);
 
 namespace
 {
-	UCombatRewardSubsystem* RewardDbg_GetSubsystem(UWorld* World)
+	UBattleSceneManager* RewardDbg_GetSceneManager(UWorld* World)
 	{
-		UCombatRewardSubsystem* Rewards = World ? World->GetSubsystem<UCombatRewardSubsystem>() : nullptr;
+		const AGameManager* GameManager = World ? Cast<AGameManager>(World->GetAuthGameMode()) : nullptr;
+		return GameManager ? GameManager->GetBattleSceneManager() : nullptr;
+	}
+
+	URewardManager* RewardDbg_GetSubsystem(UWorld* World)
+	{
+		const UBattleSceneManager* SceneManager = RewardDbg_GetSceneManager(World);
+		URewardManager* Rewards = SceneManager ? SceneManager->GetRewardManager() : nullptr;
 		if (!Rewards)
 		{
-			UE_LOG(LogEgnisRewardCmd, Warning, TEXT("[RewardDebug] El juego tiene que estar en Play."));
+			UE_LOG(LogEgnisRewardCmd, Warning, TEXT("[RewardDebug] El juego tiene que estar en Play en un nivel de combate."));
 		}
 		return Rewards;
 	}
@@ -43,7 +54,7 @@ namespace
 		TEXT("Egnis.Reward.Preview"), TEXT("Calcula los huesos sin darlos. Uso: Egnis.Reward.Preview win 4 90"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
-			const UCombatRewardSubsystem* Rewards = RewardDbg_GetSubsystem(World);
+			const URewardManager* Rewards = RewardDbg_GetSubsystem(World);
 			if (!Rewards) return;
 
 			const bool bWin = Args.Num() > 0 && Args[0].Equals(TEXT("win"), ESearchCase::IgnoreCase);
@@ -64,7 +75,7 @@ namespace
 		TEXT("Egnis.Reward.Cards"), TEXT("Sortea cartas sin ofrecerlas (hace falta una run)."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
 		{
-			if (const UCombatRewardSubsystem* Rewards = RewardDbg_GetSubsystem(World))
+			if (const URewardManager* Rewards = RewardDbg_GetSubsystem(World))
 			{
 				RewardDbg_LogCards(TEXT("Cartas sorteadas (prueba)"), Rewards->DrawCards(TArray<FName>()));
 			}
@@ -74,7 +85,7 @@ namespace
 		TEXT("Egnis.Reward.Dump"), TEXT("Muestra la recompensa y las cartas de este combate."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
 		{
-			const UCombatRewardSubsystem* Rewards = RewardDbg_GetSubsystem(World);
+			const URewardManager* Rewards = RewardDbg_GetSubsystem(World);
 			if (!Rewards) return;
 
 			const FCombatReward Reward = Rewards->GetLastReward();
@@ -92,7 +103,7 @@ namespace
 		TEXT("Egnis.Reward.Choose"), TEXT("Elige una carta. Uso: Egnis.Reward.Choose 0"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
-			UCombatRewardSubsystem* Rewards = RewardDbg_GetSubsystem(World);
+			URewardManager* Rewards = RewardDbg_GetSubsystem(World);
 			if (!Rewards) return;
 			if (Args.Num() < 1 || !Args[0].IsNumeric())
 			{
@@ -102,11 +113,36 @@ namespace
 			Rewards->ChooseCard(FCString::Atoi(*Args[0]));
 		}));
 
+	FAutoConsoleCommandWithWorldAndArgs CmdRewardDbgSelect(
+		TEXT("Egnis.Reward.Select"), TEXT("Selecciona o deselecciona una carta, como el clic. Uso: Egnis.Reward.Select 0"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			URewardManager* Rewards = RewardDbg_GetSubsystem(World);
+			if (!Rewards) return;
+			if (Args.Num() < 1 || !Args[0].IsNumeric())
+			{
+				UE_LOG(LogEgnisRewardCmd, Warning, TEXT("[RewardDebug] Uso: Egnis.Reward.Select <N> (empieza en 0)"));
+				return;
+			}
+			Rewards->ToggleCardSelection(FCString::Atoi(*Args[0]));
+			UE_LOG(LogEgnisRewardCmd, Log, TEXT("[RewardDebug] Seleccionada: %d"), Rewards->GetSelectedIndex());
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdRewardDbgContinue(
+		TEXT("Egnis.Reward.Continue"), TEXT("Como el boton Continuar: se queda la carta seleccionada y vuelve al mapa."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			if (UBattleSceneManager* SceneManager = RewardDbg_GetSceneManager(World))
+			{
+				SceneManager->ContinueFromRewards();
+			}
+		}));
+
 	FAutoConsoleCommandWithWorldAndArgs CmdRewardDbgSkip(
 		TEXT("Egnis.Reward.Skip"), TEXT("No elige ninguna carta."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
 		{
-			if (UCombatRewardSubsystem* Rewards = RewardDbg_GetSubsystem(World))
+			if (URewardManager* Rewards = RewardDbg_GetSubsystem(World))
 			{
 				Rewards->SkipCard();
 			}

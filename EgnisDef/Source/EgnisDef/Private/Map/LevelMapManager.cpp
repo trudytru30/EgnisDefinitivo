@@ -8,6 +8,7 @@
 #include "CoreAndSystems/LevelDataAsset.h"
 #include "Map/CombatPoolSubsystem.h"
 #include "Map/PendingCombatSubsystem.h"
+#include "Progression/RewardManager.h"
 #include "Misc/PackageName.h"
 #include "UObject/Package.h"
 #include "CoreAndSystems/AudioManager.h"
@@ -23,6 +24,8 @@ void ALevelMapManager::BeginPlay()
     {
         Pending->Clear();
     }
+    
+    URewardManager::StartRunIfNone(GetGameInstance());
     
     Progression = GetGameInstance()->GetSubsystem<UMapProgressionSubsystem>();
     FString Error;

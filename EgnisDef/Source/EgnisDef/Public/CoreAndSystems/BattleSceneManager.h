@@ -9,6 +9,8 @@ class UDeployManager;
 class UBattleManager;
 class UDeckManager;
 class UBaseCard;
+class URewardManager;
+class URewardScreenWidget;
 
 UENUM(BlueprintType)
 enum class EScenePhase : uint8
@@ -43,6 +45,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Managers")
 	UDeployManager* GetDeployManager() const { return DeployManager; }
 
+	UFUNCTION(BlueprintPure, Category = "Managers")
+	URewardManager* GetRewardManager() const { return RewardManager; }
+
 	void Initialize();
 
 	// --- FLUJO DEL JUEGO ---
@@ -70,6 +75,10 @@ public:
 	//True si este combate ha terminado la run (para enseñar la pantalla de fin de run)
 	UFUNCTION(BlueprintPure, Category = "Scene Director|Flow")
 	bool IsRunOver() const { return bRunOver; }
+
+	// Botón Continuar de la pantalla de recompensas: se queda la carta seleccionada (o ninguna) y vuelve al mapa
+	UFUNCTION(BlueprintCallable, Category = "Scene Director|Flow")
+	bool ContinueFromRewards();
 
 	UFUNCTION()
 	void OnCombatEnded(bool bPlayerWon);
@@ -112,6 +121,22 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Scene Manager")
 	UDeckManager* DeckManager;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Scene Manager")
+	TObjectPtr<URewardManager> RewardManager;
+
+	// Pantalla de recompensas que se abre sola al terminar el combate, al ganar y al perder. Si está puesta, el evento
+	// ShowRewardsUI no se llama (ni WBP_ReturnToMap ni WBP_DeathUI). Vacío = se llama a ShowRewardsUI como antes
+	UPROPERTY(EditDefaultsOnly, Category = "Rewards")
+	TSubclassOf<URewardScreenWidget> RewardScreenClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Rewards")
+	int32 RewardScreenZOrder = 50;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Rewards")
+	TObjectPtr<URewardScreenWidget> RewardScreen;
+
+	bool ShowRewardScreen();
 
 private:
 	bool bLastCombatWon = false;

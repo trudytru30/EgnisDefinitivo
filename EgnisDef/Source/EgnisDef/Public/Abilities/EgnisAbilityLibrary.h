@@ -65,4 +65,18 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Abilities|Effects")
 	static int32 GetEffectStackLimit(TSubclassOf<UGameplayEffect> Effect);
+
+	// Dirección del último movimiento (de PreviousTile a CurrentTile) con pasos de -1, 0 o 1.
+	// bStraight = fue en línea recta (fila, columna o diagonal)
+	UFUNCTION(BlueprintPure, Category = "Abilities|Board")
+	static FTileCoord GetLastMoveDirection(const ACharacterBase* Character, bool& bStraight);
+
+	// Si Target está en la casilla de al lado de Source en esa dirección
+	UFUNCTION(BlueprintPure, Category = "Abilities|Board")
+	static bool IsNextInDirection(const ACharacterBase* Source, const ACharacterBase* Target, FTileCoord Direction);
+
+	// Empuja a Target hasta Distance casillas en esa dirección; se para en la primera casilla ocupada o fuera del tablero.
+	// Devuelve cuántas casillas se ha movido
+	UFUNCTION(BlueprintCallable, Category = "Abilities|Board")
+	static int32 PushInDirection(ACharacterBase* Target, FTileCoord Direction, int32 Distance);
 };

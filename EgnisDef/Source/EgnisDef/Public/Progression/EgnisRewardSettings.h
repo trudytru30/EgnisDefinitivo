@@ -7,6 +7,7 @@
 #include "EgnisRewardSettings.generated.h"
 
 class UBaseCard;
+class UHeroDataAsset;
 
 //Que pasa con el nodo del mapa al perder el combate
 UENUM(BlueprintType)
@@ -172,4 +173,13 @@ public:
 	//Cartas que no pueden salir nunca
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Cartas")
 	TArray<TSoftObjectPtr<UBaseCard>> ExcludedCards;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Cartas", meta = (ToolTip = "Ofrece una carta de cada color: una de cada culto de Project Settings > Egnis > Cartas (Cult Colors) y una comun. Si esta activado no se usan Num Card Choices ni Card Pool"))
+	bool bOneCardPerColor = true;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Run", meta = (ToolTip = "Si se entra en el mapa sin ninguna run empezada, empieza una con Starting Heroes. El mazo se llena en el primer combate con el Initial Deck del BP_BattleSceneManager"))
+	bool bStartRunOnMap = true;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Run", meta = (ToolTip = "Heroes con los que empieza la run que se crea al entrar en el mapa", EditCondition = "bStartRunOnMap"))
+	TArray<TSoftObjectPtr<UHeroDataAsset>> StartingHeroes;
 };

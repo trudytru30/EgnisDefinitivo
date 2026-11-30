@@ -1,7 +1,8 @@
-#include "Progression/CombatRewardSubsystem.h"
+#include "Progression/RewardManager.h"
 
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Cards/BaseCard.h"
+#include "Cards/EgnisCardSettings.h"
 #include "Characters/HeroClassData.h"
 #include "Characters/HeroDataAsset.h"
 #include "CoreAndSystems/CombatTimerSubsystem.h"
@@ -23,49 +24,81 @@ FString FCombatReward::Describe() const
 		bLimited ? TEXT(" (recortado por el tope)") : TEXT(""));
 }
 
-bool UCombatRewardSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+UWorld* URewardManager::GetWorld() const
 {
-	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+	if (HasAnyFlags(RF_ClassDefaultObject))
+	{
+		return nullptr;
+	}
+	return GetOuter() ? GetOuter()->GetWorld() : nullptr;
 }
 
-void UCombatRewardSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+void URewardManager::StartRunIfNone(UGameInstance* GameInstance)
 {
-	Super::OnWorldBeginPlay(InWorld);
+	const UEgnisRewardSettings* Settings = GetDefault<UEgnisRewardSettings>();
+	URunProgressionSubsystem* Run = GameInstance ? GameInstance->GetSubsystem<URunProgressionSubsystem>() : nullptr;
+	if (!Settings->bStartRunOnMap || !Run || Run->IsRunActive())
+	{
+		return;
+	}
 
-	UGameInstance* GameInstance = InWorld.GetGameInstance();
+	TArray<UHeroDataAsset*> Heroes;
+	for (const TSoftObjectPtr<UHeroDataAsset>& Hero : Settings->StartingHeroes)
+	{
+		if (UHeroDataAsset* Loaded = Hero.LoadSynchronous())
+		{
+			Heroes.Add(Loaded);
+		}
+	}
+	if (Heroes.Num() == 0)
+	{
+		UE_LOG(LogEgnisReward, Warning, TEXT("[Reward] Start Run On Map esta activado pero Starting Heroes esta vacio: no se empieza la run."));
+		return;
+	}
+
+	// El mazo se llena en el primer combate con el Initial Deck del BP_BattleSceneManager
+	Run->StartNewRun(Heroes, TArray<UBaseCard*>());
+	UE_LOG(LogEgnisReward, Log, TEXT("[Reward] No habia run: empieza una con %d heroes."), Heroes.Num());
+}
+
+void URewardManager::Initialize()
+{
+	const UWorld* World = GetWorld();
+	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
 	CombatTimer = GameInstance ? GameInstance->GetSubsystem<UCombatTimerSubsystem>() : nullptr;
 	if (UCombatTimerSubsystem* Timer = CombatTimer.Get())
 	{
-		Timer->OnTimeRemainingChanged.AddUniqueDynamic(this, &UCombatRewardSubsystem::HandleTimeRemaining);
+		Timer->OnTimeRemainingChanged.AddUniqueDynamic(this, &URewardManager::HandleTimeRemaining);
 	}
 }
 
-void UCombatRewardSubsystem::Deinitialize()
+void URewardManager::BeginDestroy()
 {
-	//El temporizador sobrevive al cambio de nivel: hay que dejar de escucharlo
+	// El temporizador es de la GameInstance y sobrevive al cambio de nivel: hay que dejar de escucharlo
 	if (UCombatTimerSubsystem* Timer = CombatTimer.Get())
 	{
-		Timer->OnTimeRemainingChanged.RemoveDynamic(this, &UCombatRewardSubsystem::HandleTimeRemaining);
+		Timer->OnTimeRemainingChanged.RemoveDynamic(this, &URewardManager::HandleTimeRemaining);
 	}
-	Super::Deinitialize();
+	CombatTimer.Reset();
+	Super::BeginDestroy();
 }
 
-void UCombatRewardSubsystem::HandleTimeRemaining(float TimeRemaining, float TotalTime)
+void URewardManager::HandleTimeRemaining(float TimeRemaining, float TotalTime)
 {
 	bTimerReported = true;
 	LastTimeRemaining = FMath::Max(0.f, TimeRemaining);
 }
 
-URunProgressionSubsystem* UCombatRewardSubsystem::GetRun() const
+URunProgressionSubsystem* URewardManager::GetRun() const
 {
 	const UWorld* World = GetWorld();
 	const UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
 	return GameInstance ? GameInstance->GetSubsystem<URunProgressionSubsystem>() : nullptr;
 }
 
-//Huesos
+// Huesos
 
-FCombatReward UCombatRewardSubsystem::CalculateReward(bool bVictory, int32 HeroesAlive, bool bHasTime, float TimeRemaining) const
+FCombatReward URewardManager::CalculateReward(bool bVictory, int32 HeroesAlive, bool bHasTime, float TimeRemaining) const
 {
 	const UEgnisRewardSettings* Settings = GetDefault<UEgnisRewardSettings>();
 
@@ -112,7 +145,7 @@ FCombatReward UCombatRewardSubsystem::CalculateReward(bool bVictory, int32 Heroe
 	return Reward;
 }
 
-void UCombatRewardSubsystem::GrantCombatReward(bool bVictory, int32 HeroesAlive, const TArray<FName>& DeployedHeroIds)
+void URewardManager::GrantCombatReward(bool bVictory, int32 HeroesAlive, const TArray<FName>& DeployedHeroIds)
 {
 	if (LastReward.bIsValid)
 	{
@@ -141,23 +174,24 @@ void UCombatRewardSubsystem::GrantCombatReward(bool bVictory, int32 HeroesAlive,
 		UE_LOG(LogEgnisReward, Log, TEXT("[Reward] Cartas a elegir (%d): %s"), CardChoices.Num(), *FString::Join(Names, TEXT(", ")));
 	}
 
-	//Lo ultimo: AddBones avisa a la UI y asi ya lo encuentra todo preparado
+	// Lo último: AddBones avisa a la UI y así ya lo encuentra todo preparado
 	LastReward.bGranted = true;
 	Run->AddBones(LastReward.TotalBones);
 }
 
-//Cartas
+// Cartas
 
-TArray<UBaseCard*> UCombatRewardSubsystem::DrawCards(const TArray<FName>& DeployedHeroIds) const
+TArray<UBaseCard*> URewardManager::DrawCards(const TArray<FName>& DeployedHeroIds) const
 {
 	TArray<UBaseCard*> Choices;
 	const UEgnisRewardSettings* Settings = GetDefault<UEgnisRewardSettings>();
 	const URunProgressionSubsystem* Run = GetRun();
-	if (!Run || Settings->NumCardChoices <= 0) return Choices;
+	const bool bOnePerColor = Settings->bOneCardPerColor;
+	if (!Run || (!bOnePerColor && Settings->NumCardChoices <= 0)) return Choices;
 
-	//Zona del nodo actual (si el combate no viene del mapa, no se mira la zona)
+	// Zona del nodo actual (si el combate no viene del mapa, no se mira la zona)
 	FMapNodeData NodeData;
-	const UGameInstance* GameInstance = GetWorld()->GetGameInstance();
+	const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 	const UMapProgressionSubsystem* Map = GameInstance ? GameInstance->GetSubsystem<UMapProgressionSubsystem>() : nullptr;
 	const bool bHasZone = Map && Map->GetNodeData(Map->GetCurrentNode(), NodeData);
 
@@ -174,16 +208,17 @@ TArray<UBaseCard*> UCombatRewardSubsystem::DrawCards(const TArray<FName>& Deploy
 		if (!Folder.IsEmpty()) Folders.Add(Folder);
 	}
 
-	//Cultos permitidos (las cartas sin culto son comunes y salen siempre)
+	// Cultos permitidos (las cartas sin culto son comunes y salen siempre). Con una carta de cada color no se filtra
+	const bool bFilterCults = !bOnePerColor && Settings->CardPool != ERewardCardPool::AllCults;
 	FGameplayTagContainer Cults;
-	if (Settings->CardPool != ERewardCardPool::AllCults)
+	if (bFilterCults)
 	{
 		for (const FHeroRuntimeData& Hero : Run->GetUnlockedHeroes())
 		{
 			if (Settings->CardPool == ERewardCardPool::DeployedHeroes && !DeployedHeroIds.Contains(Hero.HeroId)) continue;
 			if (!Hero.HeroDataAsset) continue;
 
-			if (const FHeroClassData* Stats = Hero.HeroDataAsset->HeroStatsRow.GetRow<FHeroClassData>(TEXT("UCombatRewardSubsystem::DrawCards")))
+			if (const FHeroClassData* Stats = Hero.HeroDataAsset->HeroStatsRow.GetRow<FHeroClassData>(TEXT("URewardManager::DrawCards")))
 			{
 				Cults.AppendTags(Stats->AllowedCults);
 			}
@@ -214,13 +249,43 @@ TArray<UBaseCard*> UCombatRewardSubsystem::DrawCards(const TArray<FName>& Deploy
 		});
 		if (bExcluded) continue;
 
-		if (Settings->CardPool != ERewardCardPool::AllCults && Card->GetCult().IsValid() && !Cults.HasTag(Card->GetCult())) continue;
+		if (bFilterCults && Card->GetCult().IsValid() && !Cults.HasTag(Card->GetCult())) continue;
 		if (Settings->DuplicateRule == ERewardDuplicateRule::ExcludeOwned && OwnedCards.Contains(Card)) continue;
 
 		Candidates.Add(Card);
 	}
 
-	//Sorteo sin repetir
+	if (bOnePerColor)
+	{
+		// Un color por culto de Project Settings > Egnis > Cartas (Cult Colors) y uno más para las comunes (sin culto)
+		TArray<FGameplayTag> Colors;
+		GetDefault<UEgnisCardSettings>()->CultColors.GenerateKeyArray(Colors);
+		Colors.Add(FGameplayTag());
+
+		TArray<FString> MissingColors;
+		for (const FGameplayTag& Color : Colors)
+		{
+			TArray<UBaseCard*> OfColor = Candidates.FilterByPredicate([&Color](const UBaseCard* Card)
+			{
+				return Color.IsValid() ? Card->GetCult() == Color : !Card->GetCult().IsValid();
+			});
+			if (OfColor.Num() == 0)
+			{
+				MissingColors.Add(Color.IsValid() ? Color.ToString() : FString(TEXT("comun")));
+				continue;
+			}
+			Choices.Add(OfColor[FMath::RandRange(0, OfColor.Num() - 1)]);
+		}
+
+		if (MissingColors.Num() > 0)
+		{
+			UE_LOG(LogEgnisReward, Warning, TEXT("[Reward] No hay cartas de %s en las carpetas de recompensa: salen %d cartas."),
+				*FString::Join(MissingColors, TEXT(", ")), Choices.Num());
+		}
+		return Choices;
+	}
+
+	// Sorteo sin repetir
 	while (Choices.Num() < Settings->NumCardChoices && Candidates.Num() > 0)
 	{
 		const int32 Index = FMath::RandRange(0, Candidates.Num() - 1);
@@ -236,7 +301,7 @@ TArray<UBaseCard*> UCombatRewardSubsystem::DrawCards(const TArray<FName>& Deploy
 	return Choices;
 }
 
-TArray<UBaseCard*> UCombatRewardSubsystem::GetCardChoices() const
+TArray<UBaseCard*> URewardManager::GetCardChoices() const
 {
 	TArray<UBaseCard*> Result;
 	for (const TObjectPtr<UBaseCard>& Card : CardChoices)
@@ -246,17 +311,17 @@ TArray<UBaseCard*> UCombatRewardSubsystem::GetCardChoices() const
 	return Result;
 }
 
-bool UCombatRewardSubsystem::CanSkipCard() const
+bool URewardManager::CanSkipCard() const
 {
 	return IsCardChoicePending() && GetDefault<UEgnisRewardSettings>()->bCanSkipCard;
 }
 
-bool UCombatRewardSubsystem::IsBlockingExit() const
+bool URewardManager::IsBlockingExit() const
 {
 	return IsCardChoicePending() && GetDefault<UEgnisRewardSettings>()->bRequireCardDecision;
 }
 
-bool UCombatRewardSubsystem::WillUpgradeOwnedCard(UBaseCard* Card) const
+bool URewardManager::WillUpgradeOwnedCard(UBaseCard* Card) const
 {
 	const URunProgressionSubsystem* Run = GetRun();
 	return Run && Card
@@ -264,7 +329,51 @@ bool UCombatRewardSubsystem::WillUpgradeOwnedCard(UBaseCard* Card) const
 		&& Run->GetDeckCards().Contains(Card);
 }
 
-bool UCombatRewardSubsystem::ChooseCard(int32 Index)
+void URewardManager::ToggleCardSelection(int32 Index)
+{
+	if (!CardChoices.IsValidIndex(Index))
+	{
+		return;
+	}
+	SelectedIndex = SelectedIndex == Index ? INDEX_NONE : Index;
+	OnSelectionChanged.Broadcast(SelectedIndex);
+}
+
+void URewardManager::ClearSelection()
+{
+	if (SelectedIndex != INDEX_NONE)
+	{
+		SelectedIndex = INDEX_NONE;
+		OnSelectionChanged.Broadcast(SelectedIndex);
+	}
+}
+
+UBaseCard* URewardManager::GetSelectedCard() const
+{
+	return CardChoices.IsValidIndex(SelectedIndex) ? CardChoices[SelectedIndex].Get() : nullptr;
+}
+
+UBaseCard* URewardManager::ConfirmSelection()
+{
+	if (!IsCardChoicePending())
+	{
+		return nullptr;
+	}
+
+	UBaseCard* Selected = GetSelectedCard();
+	if (Selected && ChooseCard(SelectedIndex))
+	{
+		return Selected;
+	}
+
+	// Sin carta seleccionada no se lleva ninguna, aunque Can Skip Card esté desactivado: así lo pide la pantalla
+	CardChoices.Empty();
+	UE_LOG(LogEgnisReward, Log, TEXT("[Reward] Continuar sin carta seleccionada: no se elige ninguna."));
+	ResolveChoice(nullptr);
+	return nullptr;
+}
+
+bool URewardManager::ChooseCard(int32 Index)
 {
 	URunProgressionSubsystem* Run = GetRun();
 	if (!Run || !Run->IsRunActive() || !CardChoices.IsValidIndex(Index))
@@ -276,7 +385,7 @@ bool UCombatRewardSubsystem::ChooseCard(int32 Index)
 	UBaseCard* Card = CardChoices[Index];
 	const bool bUpgrade = WillUpgradeOwnedCard(Card);
 
-	//Se vacia antes de darla: asi no se puede cobrar dos veces
+	// Se vacía antes de darla: así no se puede cobrar dos veces
 	CardChoices.Empty();
 
 	if (bUpgrade)
@@ -290,11 +399,11 @@ bool UCombatRewardSubsystem::ChooseCard(int32 Index)
 	}
 
 	UE_LOG(LogEgnisReward, Log, TEXT("[Reward] Carta elegida: %s (%s)."), *Card->GetName(), bUpgrade ? TEXT("mejorada") : TEXT("anadida"));
-	OnCardResolved.Broadcast(Card);
+	ResolveChoice(Card);
 	return true;
 }
 
-bool UCombatRewardSubsystem::SkipCard()
+bool URewardManager::SkipCard()
 {
 	if (!CanSkipCard())
 	{
@@ -304,6 +413,13 @@ bool UCombatRewardSubsystem::SkipCard()
 
 	CardChoices.Empty();
 	UE_LOG(LogEgnisReward, Log, TEXT("[Reward] No se elige ninguna carta."));
-	OnCardResolved.Broadcast(nullptr);
+	ResolveChoice(nullptr);
 	return true;
+}
+
+void URewardManager::ResolveChoice(UBaseCard* Card)
+{
+	SelectedIndex = INDEX_NONE;
+	OnSelectionChanged.Broadcast(SelectedIndex);
+	OnCardResolved.Broadcast(Card);
 }

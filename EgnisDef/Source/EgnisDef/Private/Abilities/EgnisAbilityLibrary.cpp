@@ -7,6 +7,7 @@
 #include "Characters/Ally.h"
 #include "Characters/HeroDataAsset.h"
 #include "Components/StatusEffectComponent.h"
+#include "CoreAndSystems/Board.h"
 #include "CoreAndSystems/BattleManager.h"
 #include "CoreAndSystems/BattleSceneManager.h"
 #include "CoreAndSystems/EgnisGameplayTags.h"
@@ -260,4 +261,45 @@ int32 UEgnisAbilityLibrary::GetEffectStackLimit(TSubclassOf<UGameplayEffect> Eff
 {
 	const UGameplayEffect* Default = Effect ? Effect->GetDefaultObject<UGameplayEffect>() : nullptr;
 	return Default ? Default->GetStackLimitCount() : 0;
+}
+
+FTileCoord UEgnisAbilityLibrary::GetLastMoveDirection(const ACharacterBase* Character, bool& bStraight)
+{
+	bStraight = false;
+	if (!Character)
+	{
+		return FTileCoord(0, 0);
+	}
+
+	const int32 DX = Character->CurrentTile.X - Character->PreviousTile.X;
+	const int32 DY = Character->CurrentTile.Y - Character->PreviousTile.Y;
+	bStraight = (DX != 0 || DY != 0) && (DX == 0 || DY == 0 || FMath::Abs(DX) == FMath::Abs(DY));
+	return FTileCoord(FMath::Sign(DX), FMath::Sign(DY));
+}
+
+bool UEgnisAbilityLibrary::IsNextInDirection(const ACharacterBase* Source, const ACharacterBase* Target, FTileCoord Direction)
+{
+	return Source && Target && (Direction.X != 0 || Direction.Y != 0)
+		&& Target->CurrentTile.X == Source->CurrentTile.X + Direction.X
+		&& Target->CurrentTile.Y == Source->CurrentTile.Y + Direction.Y;
+}
+
+int32 UEgnisAbilityLibrary::PushInDirection(ACharacterBase* Target, FTileCoord Direction, int32 Distance)
+{
+	int32 Moved = 0;
+	for (int32 Step = 0; Step < Distance && IsValid(Target) && Target->GetCurrentHealth() > 0.f && Target->Board; ++Step)
+	{
+		const FTileCoord Destination(Target->CurrentTile.X + Direction.X, Target->CurrentTile.Y + Direction.Y);
+		if (!Target->Board->IsInside(Destination) || Target->Board->IsTileOccupied(Destination) || !Target->SetCurrentTile(Destination))
+		{
+			break;
+		}
+		++Moved;
+	}
+
+	if (Moved > 0 && IsValid(Target))
+	{
+		Target->SnapToCurrentTile(true);
+	}
+	return Moved;
 }
