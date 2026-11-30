@@ -3,6 +3,7 @@
 #include "GameplayEffect.h"
 #include "Misc/DataValidation.h"
 #include "Abilities/RelicHealOnEventAbility.h"
+#include "Abilities/RelicStatusOnEventAbility.h"
 #include "CoreAndSystems/EgnisGameplayTags.h"
 
 bool FRelicHealOnEventConfig::Validate(FString& OutError) const
@@ -29,6 +30,27 @@ bool FRelicHealOnEventConfig::Validate(FString& OutError) const
 	return true;
 }
 
+bool FRelicStatusOnEventConfig::Validate(FString& OutError) const
+{
+	OutError.Reset();
+	if (!EventTag.IsValid() || !EventTag.MatchesTag(FGameplayTag::RequestGameplayTag(TEXT("Event")))
+		|| (RequiredCult.IsValid() && !RequiredCult.MatchesTag(TAG_Cult)))
+	{
+		OutError = TEXT("StatusOnEvent necesita un evento bajo Event y un filtro de culto valido.");
+		return false;
+	}
+	const UEnum* StatusEnum = StaticEnum<EStatusType>();
+	if (Turns <= 0 || !StatusEnum->IsValidEnumValue(static_cast<int64>(Status))
+		|| static_cast<int64>(Status) == StatusEnum->GetMaxEnumValue()
+		|| Status == EStatusType::Status_Ashes || Status == EStatusType::Status_FieryCurse
+		|| Status == EStatusType::Status_Madness)
+	{
+		OutError = TEXT("StatusOnEvent necesita un estado por turnos y una duracion positiva; los estados permanentes o por cargas no estan soportados.");
+		return false;
+	}
+	return true;
+}
+
 bool URelicDataAsset::ValidateDefinition(FString& OutError) const
 {
 	OutError.Reset();
@@ -48,6 +70,10 @@ bool URelicDataAsset::ValidateDefinition(FString& OutError) const
 		}
 		SeenAbilities.Add(AbilityClass.Get());
 		if (AbilityClass->IsChildOf(URelicHealOnEventAbility::StaticClass()) && !HealOnEvent.Validate(OutError))
+		{
+			return false;
+		}
+		if (AbilityClass->IsChildOf(URelicStatusOnEventAbility::StaticClass()) && !StatusOnEvent.Validate(OutError))
 		{
 			return false;
 		}
