@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "CoreAndSystems/AudioManager.h"
 #include "LevelMapManager.generated.h"
 
 class AMapNode;
@@ -25,6 +26,10 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Map")
     bool bOpenLevelOnSelection = true;
+    
+    // Datos de audio por si el juego empieza en el mapa (alli no hay GameManager que los cargue). Si ya hay unos cargados no hace nada.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Map|Audio")
+    TObjectPtr<UAudioDataAsset> AudioData;
 
     UFUNCTION(BlueprintCallable, Category="Map")
     bool TryEnterNode(FName NodeID);

@@ -1,6 +1,8 @@
 #include "CoreAndSystems/RunProgressionSubsystem.h"
 #include "Characters/HeroDataAsset.h"
 #include "Cards/BaseCard.h"                
+#include "Map/MapProgressionSubsystem.h"
+#include "Progression/EgnisRewardSettings.h"
 #include "Progression/EgnisProfileSubsystem.h"    
 #include "Engine/GameInstance.h"                 
 #include "Relics/EgnisRelicSettings.h"
@@ -88,7 +90,11 @@ void URunProgressionSubsystem::StartNewRun(const TArray<UHeroDataAsset*>& Starti
 		Profile->RegisterRunStarted();
 	}
 
-	//TODO cuando MapProgressionSubsystem esté en Development, reiniciar aquí el mapa (ResetProgress)
+	//cada run empieza con el mapa desde el principio
+	if (UMapProgressionSubsystem* Map = GetGameInstance()->GetSubsystem<UMapProgressionSubsystem>())
+	{
+		Map->ResetProgress();
+	}
 
 	UE_LOG(LogEgnisRun, Log, TEXT("[Run] Nueva run: %d heroes, %d cartas."), PlayerRoster.Num(), Deck.Num());
 	NotifyChanged();
@@ -117,7 +123,7 @@ void URunProgressionSubsystem::ResetRunData()
 {
 	bRunActive = false;
 	Bones = 0;
-	Campfire = EgnisRun::MaxCampfire;
+	Campfire = GetMaxCampfire();
 	PlayerRoster.Empty();
 	Deck.Empty();
 	OwnedRelics.Empty();
@@ -304,10 +310,15 @@ bool URunProgressionSubsystem::SpendBones(int32 Amount)
 
 //Fogata
 
+int32 URunProgressionSubsystem::GetMaxCampfire()
+{
+	return FMath::Max(1, GetDefault<UEgnisRewardSettings>()->MaxCampfire);
+}
+
 bool URunProgressionSubsystem::LoseCampfire()
 {
 	Campfire = FMath::Max(0, Campfire - 1);
-	UE_LOG(LogEgnisRun, Log, TEXT("[Run] La fogata pierde una llama (%d/%d)."), Campfire, EgnisRun::MaxCampfire);
+	UE_LOG(LogEgnisRun, Log, TEXT("[Run] La fogata pierde una llama (%d/%d)."), Campfire, GetMaxCampfire());
 	NotifyChanged();
 
 	if (Campfire == 0)
@@ -321,8 +332,8 @@ bool URunProgressionSubsystem::LoseCampfire()
 
 void URunProgressionSubsystem::RestoreCampfire(int32 Amount)
 {
-	Campfire = FMath::Clamp(Campfire + Amount, 0, EgnisRun::MaxCampfire);
-	UE_LOG(LogEgnisRun, Log, TEXT("[Run] Fogata: %d/%d."), Campfire, EgnisRun::MaxCampfire);
+	Campfire = FMath::Clamp(Campfire + Amount, 0, GetMaxCampfire());
+	UE_LOG(LogEgnisRun, Log, TEXT("[Run] Fogata: %d/%d."), Campfire, GetMaxCampfire());
 	NotifyChanged();
 }
 
@@ -387,7 +398,7 @@ FString URunProgressionSubsystem::DescribeRun() const
 	};
 
 	FString Text = FString::Printf(TEXT("  Run activa: %s\n  Huesos: %d\n  Fogata: %d/%d\n  Heroes (%d):"),
-		bRunActive ? TEXT("si") : TEXT("no"), Bones, Campfire, EgnisRun::MaxCampfire, PlayerRoster.Num());
+		bRunActive ? TEXT("si") : TEXT("no"), Bones, Campfire, GetMaxCampfire(), PlayerRoster.Num());
 
 	for (const auto& Pair : PlayerRoster)
 	{

@@ -10,6 +10,9 @@
 #include "Progression/RunModifierSubsystem.h"
 #include "Map/EventCombatSubsystem.h"
 #include "CoreAndSystems/CombatEnvironmentSubsystem.h"
+#include "Map/MapProgressionSubsystem.h"
+#include "Progression/CombatRewardSubsystem.h"
+#include "Progression/EgnisRewardSettings.h"
 
 UBattleSceneManager::UBattleSceneManager()
 {
@@ -165,23 +168,61 @@ void UBattleSceneManager::OnCombatEnded(bool bPlayerWon)
 	UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 	URunProgressionSubsystem* Run = GameInstance ? GameInstance->GetSubsystem<URunProgressionSubsystem>() : nullptr;
 
-	if (Run && Run->IsRunActive() && DeployManager)
+	const UEgnisRewardSettings* Settings = GetDefault<UEgnisRewardSettings>();
+	const bool bRunWasActive = Run && Run->IsRunActive();
+	bLastCombatWon = bPlayerWon;
+
+	//héroes desplegados y cuántos siguen vivos (para las heridas y las recompensas)
+	int32 HeroesAlive = 0;
+	TArray<FName> DeployedHeroIds;
+	TArray<FName> HeroesToWound;
+	if (DeployManager)
 	{
-		//Héroes muertos: si su personaje ya no existe o no le queda vida, recibe una herida
 		for (const TPair<TWeakObjectPtr<AAlly>, FName>& Deployed : DeployManager->GetDeployedHeroes())
 		{
+			DeployedHeroIds.Add(Deployed.Value);
+
+			//Héroes muertos: si su personaje ya no existe o no le queda vida, recibe una herida
 			const AAlly* Ally = Deployed.Key.Get();
 			if (!Ally || Ally->GetCurrentHealth() <= 0.f)
 			{
 				UE_LOG(LogTemp, Log, TEXT("[BattleSceneManager]: %s ha caido en combate."), *Deployed.Value.ToString());
-				Run->AddRandomWound(Deployed.Value);
+				HeroesToWound.Add(Deployed.Value);
+			}
+			else
+			{
+				++HeroesAlive;
 			}
 		}
+	}
 
-		//combate perdido: la fogata pierde una llama (si llega a 0, la run termina sola)
+	if (bRunWasActive)
+	{
+		//opción de diseño: al perder, heridas a héroes desplegados al azar
+		if (!bPlayerWon && Settings->DefeatWoundRule == EDefeatWoundRule::RandomHeroes)
+		{
+			HeroesToWound = DeployedHeroIds;
+			for (int32 Index = HeroesToWound.Num() - 1; Index > 0; --Index)
+			{
+				HeroesToWound.Swap(Index, FMath::RandRange(0, Index));
+			}
+			const int32 NumWounds = FMath::RandRange(Settings->RandomWoundsMin,
+				FMath::Max(Settings->RandomWoundsMin, Settings->RandomWoundsMax));
+			HeroesToWound.SetNum(FMath::Clamp(NumWounds, 0, HeroesToWound.Num()));
+		}
+
+		for (const FName& HeroId : HeroesToWound)
+		{
+			Run->AddRandomWound(HeroId);
+		}
+
+		//combate perdido: la fogata pierde llamas (si llega a 0, la run termina sola)
 		if (!bPlayerWon)
 		{
-			Run->LoseCampfire();
+			for (int32 Index = 0; Index < Settings->FlamesLostOnDefeat; ++Index)
+			{
+				if (Run->LoseCampfire()) break;
+			}
 		}
 	}
 	
@@ -203,6 +244,117 @@ void UBattleSceneManager::OnCombatEnded(bool bPlayerWon)
 		EventCombat->OnCombatFinished(this, bPlayerWon);
 	}
 
+	//después de las acciones del evento, porque también pueden apagar la llama
+	bRunOver = bRunWasActive && !Run->IsRunActive();
+
+	//huesos y cartas. Antes de ShowRewardsUI para que la pantalla ya tenga los datos
+	if (UWorld* RewardWorld = GetWorld())
+	{
+		if (UCombatRewardSubsystem* Rewards = RewardWorld->GetSubsystem<UCombatRewardSubsystem>())
+		{
+			Rewards->GrantCombatReward(bPlayerWon, HeroesAlive, DeployedHeroIds);
+		}
+	}
+
 	HideHUD();
 	ShowRewardsUI(bPlayerWon);
+}
+
+bool UBattleSceneManager::CanReturnToMap() const
+{
+	if (CurrentPhase != EScenePhase::Rewards || bLeavingCombat) return false;
+
+	const UWorld* World = GetWorld();
+
+	//falta elegir carta
+	const UCombatRewardSubsystem* Rewards = World ? World->GetSubsystem<UCombatRewardSubsystem>() : nullptr;
+	if (Rewards && Rewards->IsBlockingExit()) return false;
+
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	const UMapProgressionSubsystem* MapSub = GI ? GI->GetSubsystem<UMapProgressionSubsystem>() : nullptr;
+
+	//si la run ha terminado, basta con tener un nivel al que ir
+	if (bRunOver)
+	{
+		return !GetDefault<UEgnisRewardSettings>()->LevelAfterRunEnds.IsNull()
+			|| (MapSub && !MapSub->GetReturnMap().IsNull());
+	}
+
+	return MapSub && !MapSub->GetReturnMap().IsNull() && !MapSub->GetCurrentNode().IsNone();
+}
+
+bool UBattleSceneManager::ReturnToMap()
+{
+	if (CurrentPhase != EScenePhase::Rewards)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[BattleSceneManager]: ReturnToMap solo se puede usar cuando el combate ha terminado."));
+		return false;
+	}
+
+	if (bLeavingCombat) return false;
+
+	UWorld* World = GetWorld();
+
+	//falta elegir carta
+	const UCombatRewardSubsystem* Rewards = World ? World->GetSubsystem<UCombatRewardSubsystem>() : nullptr;
+	if (Rewards && Rewards->IsBlockingExit())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[BattleSceneManager]: antes de salir hay que decidir la carta."));
+		return false;
+	}
+
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	UMapProgressionSubsystem* MapSub = GI ? GI->GetSubsystem<UMapProgressionSubsystem>() : nullptr;
+	const UEgnisRewardSettings* Settings = GetDefault<UEgnisRewardSettings>();
+
+	//run terminada: se reinicia el mapa y se abre el nivel de fin de run (o el mapa, si no hay ninguno puesto)
+	if (bRunOver)
+	{
+		TSoftObjectPtr<UWorld> NextLevel = Settings->LevelAfterRunEnds;
+		if (NextLevel.IsNull() && MapSub)
+		{
+			NextLevel = MapSub->GetReturnMap();
+		}
+		if (NextLevel.IsNull())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[BattleSceneManager]: la run ha terminado, pero no hay ningun nivel al que ir."));
+			return false;
+		}
+
+		if (MapSub) MapSub->ResetProgress();
+		bLeavingCombat = true;
+		UE_LOG(LogTemp, Log, TEXT("[BattleSceneManager]: run terminada, se abre %s."), *NextLevel.ToString());
+		UGameplayStatics::OpenLevelBySoftObjectPtr(this, NextLevel);
+		return true;
+	}
+
+	if (!MapSub || MapSub->GetReturnMap().IsNull())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[BattleSceneManager]: no se sabe a que mapa volver (el combate no se abrio desde el mapa)."));
+		return false;
+	}
+
+	//al ganar se completa el nodo. Al perder, lo que digan las opciones
+	FMapNodeData NodeData;
+	MapSub->GetNodeData(MapSub->GetCurrentNode(), NodeData);
+	const bool bIsEvent = NodeData.NodeType == EMapNodeType::Event || NodeData.NodeType == EMapNodeType::Quest;
+	const bool bCompleteNode = bLastCombatWon
+		|| Settings->DefeatNodeRule == EDefeatNodeRule::CompleteNode
+		|| (bIsEvent && !Settings->bApplyNodeRuleToEvents);
+
+	const bool bNodeUpdated = bCompleteNode
+		? MapSub->CompleteCurrentNode()
+		: MapSub->FailCurrentNode(Settings->DefeatNodeRule == EDefeatNodeRule::ChooseAnyNode);
+
+	if (!bNodeUpdated)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[BattleSceneManager]: no hay ningun nodo en curso."));
+		return false;
+	}
+
+	bLeavingCombat = true;
+	UE_LOG(LogTemp, Log, TEXT("[BattleSceneManager]: volviendo al mapa (nodo %s)."),
+		bCompleteNode ? TEXT("superado") : TEXT("NO superado"));
+	UGameplayStatics::OpenLevelBySoftObjectPtr(this, MapSub->GetReturnMap());
+	return true;
 }

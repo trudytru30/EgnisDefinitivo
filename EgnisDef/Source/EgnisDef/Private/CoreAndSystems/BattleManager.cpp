@@ -30,6 +30,18 @@ namespace
 			Array.Swap(i, FMath::RandRange(0, i));
 		}
 	}
+	
+	// Sonido de una carta rechazada (sin energia, aturdido...). Context = quien intentaba jugarla
+	void PlayRejectedSound(UWorld* World, EEgnisAudioTrigger Trigger, AActor* Context)
+	{
+		if (World && World->GetGameInstance())
+		{
+			if (UAudioManager* AM = World->GetGameInstance()->GetSubsystem<UAudioManager>())
+			{
+				AM->PlayTrigger(Trigger, nullptr, Context);
+			}
+		}
+	}
 
 	// Locura: elige al azar un objetivo valido para la carta. false si no hay ninguno
 	bool PickMadnessTarget(UBaseCard* Card, AAlly* Caster, const TArray<ACharacterBase*>& OnField, ABoard* Board,
@@ -390,6 +402,7 @@ bool UBattleManager::PlayCard(UBaseCard* Card, AAlly* Character, ACharacterBase*
 	if (!UEgnisCombatLibrary::CanAct(Character))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[BattleManager]: %s esta aturdido y no puede jugar cartas"), *Character->GetName());
+		PlayRejectedSound(GetWorld(), EEgnisAudioTrigger::CardDenied, Character);
 		return false;
 	}
 	
@@ -398,6 +411,7 @@ bool UBattleManager::PlayCard(UBaseCard* Card, AAlly* Character, ACharacterBase*
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[BattleManager]: %s esta asustado y tiene que huir antes de jugar cartas"),
 			*Character->GetName());
+		PlayRejectedSound(GetWorld(), EEgnisAudioTrigger::CardDenied, Character);
 		return false;
 	}
 	
@@ -406,6 +420,7 @@ bool UBattleManager::PlayCard(UBaseCard* Card, AAlly* Character, ACharacterBase*
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[BattleManager]: %s esta en Ira irrefrenable y %s no tiene efecto de ataque, no se puede jugar"),
 			*Character->GetName(), *Card->GetName());
+		PlayRejectedSound(GetWorld(), EEgnisAudioTrigger::CardDenied, Character);
 		return false;
 	}
 	
@@ -413,6 +428,7 @@ bool UBattleManager::PlayCard(UBaseCard* Card, AAlly* Character, ACharacterBase*
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[BattleManager]: Target out of range for card %s (caster %s)"),
 			*Card->GetName(), *Character->GetName());
+		PlayRejectedSound(GetWorld(), EEgnisAudioTrigger::CardDenied, Character);
 		return false;
 	}
 	
@@ -422,6 +438,7 @@ bool UBattleManager::PlayCard(UBaseCard* Card, AAlly* Character, ACharacterBase*
 	if (!bFreeCost && (bNormalCost ? !Character->CanPayCardCost(Card) : Character->GetCurrentEnergy() < Cost))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[BattleManager]: Not enough energy to play card"));
+		PlayRejectedSound(GetWorld(), EEgnisAudioTrigger::NotEnoughEnergy, Character);
 		return false;
 	}
 

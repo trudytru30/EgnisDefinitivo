@@ -4,6 +4,8 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "CoreAndSystems/AudioTriggers.h"
 #include "GameplayTagContainer.h"
+#include "Map/MapTypes.h"
+#include "Components/StatusEffectTypes.h"
 #include "AudioManager.generated.h"
 
 class UAudioDataAsset;
@@ -44,6 +46,11 @@ public:
 	// Suena el sonido del culto de una carta (el base lo lanza cada efecto). Context = quien juega la carta.
 	UFUNCTION(BlueprintCallable, Category = "Audio|FMOD")
 	void PlayCultSound(FGameplayTag Cult, AActor* Context = nullptr);
+	
+	// Suena un estado recien aplicado: el momento general "Estado - Aplicado" y, ademas, el evento de ese estado
+	// en Status Events. Context = el personaje afectado.
+	UFUNCTION(BlueprintCallable, Category = "Audio|FMOD")
+	void PlayStatusSound(EStatusType Status, AActor* Context = nullptr);
 
 	UPROPERTY(BlueprintAssignable, Category = "Audio|FMOD")
 	FOnAudioTrigger OnAudioTrigger;
@@ -62,6 +69,16 @@ public:
 
 	// Manda la salud del equipo (0 a 1) al parametro indicado en TeamHealthParameter del AudioDataAsset.
 	void SetTeamHealthRatio(float Ratio);
+	
+	// Parametros extra de la musica vertical. Cada uno va al parametro que diga el AudioDataAsset (vacio = no se manda).
+	void SetEnemyHealthRatio(float Ratio);
+	void SetUnitsAlive(int32 Allies, int32 Enemies);
+	void SetTimeRemainingRatio(float Ratio);
+	void SetBossActive(bool bActive);
+	void SetMapState(EMapSection Section, EMapNodeType NodeType, int32 Difficulty);
+
+	// Como SetMusicParameter, pero no manda nada si el valor casi no ha cambiado (para parametros que se actualizan muy a menudo)
+	void SetMusicParameterIfChanged(FName ParameterName, float Value, float Tolerance = 0.01f);
 	
 #pragma endregion
 	
@@ -139,6 +156,9 @@ private:
 	// Instancia del evento de musica que esta sonando (vacia si no suena). Puntero compartido para no tener
 	// que incluir los headers de FMOD en este header.
 	TSharedPtr<FFMODEventInstance> FMODMusicInstance;
+	
+	// Ultimo valor enviado a cada parametro global (para no repetir envios)
+	TMap<FName, float> LastMusicParameterValues;
 
 	void PlaySoundFromArray(const TArray<TObjectPtr<USoundBase>>& Sounds, int32 Index, const TCHAR* CategoryName);
 	// Reproduce un evento FMOD en 2D con un multiplicador de pitch (1 = sin cambio)

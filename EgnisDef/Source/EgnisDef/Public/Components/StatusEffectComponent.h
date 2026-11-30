@@ -173,6 +173,10 @@ private:
 	FActiveStatus* FindStatus(EStatusType Type);
 	const FActiveStatus* FindStatus(EStatusType Type) const;
 	UAbilitySystemComponent* GetOwnerASC() const;
+	
+	// Hace sonar el estado recien aplicado (momento general + sonido propio del estado)
+	void PlayStatusAppliedSound(EStatusType Type) const;
+	
 	// Descuenta un turno a los estados
 	void ConsumeTurns();
 	

@@ -57,6 +57,19 @@ public:
 	//La UI la usa para activar/desactivar el botón de Start Combat
 	UFUNCTION(BlueprintPure, Category = "Scene Director|Flow")
 	bool CanStartCombat() const;
+	
+	// Vuelve al mapa cuando el combate ha terminado: completa el nodo en curso y abre el mapa desde el que se entró.
+	// El boton "Volver al mapa" del Blueprint llama a esto
+	UFUNCTION(BlueprintCallable, Category = "Scene Director|Flow")
+	bool ReturnToMap();
+
+	// True si el combate ha terminado y se sabe a que mapa volver (para activar el boton)
+	UFUNCTION(BlueprintPure, Category = "Scene Director|Flow")
+	bool CanReturnToMap() const;
+
+	//True si este combate ha terminado la run (para enseñar la pantalla de fin de run)
+	UFUNCTION(BlueprintPure, Category = "Scene Director|Flow")
+	bool IsRunOver() const { return bRunOver; }
 
 	UFUNCTION()
 	void OnCombatEnded(bool bPlayerWon);
@@ -99,4 +112,11 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Scene Manager")
 	UDeckManager* DeckManager;
+
+private:
+	bool bLastCombatWon = false;
+	bool bRunOver = false;
+
+	//evita salir dos veces con un doble clic
+	bool bLeavingCombat = false;
 };

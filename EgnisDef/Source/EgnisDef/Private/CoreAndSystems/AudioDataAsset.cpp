@@ -57,4 +57,17 @@ void UAudioDataAsset::FillMissingTriggers()
 			CultEvents.Add(Cult, nullptr);
 		}
 	}
+	
+	// Una fila por cada estado alterado
+	if (const UEnum* StatusEnum = StaticEnum<EStatusType>())
+	{
+		for (int32 i = 0; i < StatusEnum->NumEnums() - 1; ++i)
+		{
+			const EStatusType Status = static_cast<EStatusType>(StatusEnum->GetValueByIndex(i));
+			if (!StatusEvents.Contains(Status))
+			{
+				StatusEvents.Add(Status, nullptr);
+			}
+		}
+	}
 }

@@ -118,6 +118,15 @@ void ACharacterBase::HandleDeath()
 		}
 	}
 
+	// Sonido de muerte: antes de destruir el actor, que todavia se usa de contexto
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UAudioManager* AM = GI->GetSubsystem<UAudioManager>())
+		{
+			AM->PlayTrigger(GetTeam() == 0 ? EEgnisAudioTrigger::AllyDied : EEgnisAudioTrigger::EnemyDied, nullptr, this);
+		}
+	}
+	
 	Destroy();
 }
 

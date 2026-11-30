@@ -165,6 +165,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Board|Generation")
 	void GenerateBoard();
 	
+	// Salta al terminar de generar el tablero (o de quedarse con el de la escena si no hay nivel).
+	// El Blueprint lo usa para repintar lo que depende del tamano (Plane y Tiles)
+	UFUNCTION(BlueprintImplementableEvent, Category = "Board|Generation")
+	void OnBoardGenerated();
+	
 	virtual void OnConstruction(const FTransform& Transform) override;
 
 	virtual void PostLoad() override;
@@ -183,6 +188,8 @@ protected:
 	TArray<ETileType> TileTypes;
 
 	virtual void BeginPlay() override;
+	
+	virtual void PostInitializeComponents() override;
 
 	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Board")
 	TObjectPtr<USceneComponent> Root;
@@ -195,6 +202,7 @@ protected:
 
 private:
 	
+	void ApplyPendingCombatLevel();
 	void SyncSizeFromLevelData();
 	void ClearGeneratedBoard();
 	void SpawnActorOnTile(const FTileCoord& Tile, TSubclassOf<AActor> ActorClass);
