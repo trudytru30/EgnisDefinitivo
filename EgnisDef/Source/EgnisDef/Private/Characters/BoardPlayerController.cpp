@@ -708,6 +708,11 @@ void ABoardPlayerController::RequestEndTurn()
        SelectionState = ECardSelectionState::None;
        CurrentIntent = EInputIntent::Move;
     }
+    
+    if (UAudioManager* AM = GetGameInstance()->GetSubsystem<UAudioManager>())
+    {
+        AM->PlayTrigger(EEgnisAudioTrigger::EndTurnPressed);
+    }
 
     BM->EndTurn();
 }

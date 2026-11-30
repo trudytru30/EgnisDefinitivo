@@ -5,6 +5,9 @@
 #include "CoreAndSystems/CombatLibrary.h"
 #include "Characters/Ally.h"
 #include "CoreAndSystems/HealthAttributeSet.h"
+#include "CoreAndSystems/AudioManager.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 
 namespace
 {
@@ -79,6 +82,16 @@ UAbilitySystemComponent* UStatusEffectComponent::GetOwnerASC() const
 {
 	const ACharacterBase* Character = Cast<ACharacterBase>(GetOwner());
 	return Character ? Character->GetAbilitySystemComponent() : nullptr;
+}
+
+void UStatusEffectComponent::PlayStatusAppliedSound(EStatusType Type) const
+{
+	const UWorld* World = GetWorld();
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	if (UAudioManager* AM = GI ? GI->GetSubsystem<UAudioManager>() : nullptr)
+	{
+		AM->PlayStatusSound(Type, GetOwner());
+	}
 }
 
 FActiveStatus* UStatusEffectComponent::FindStatus(EStatusType Type)

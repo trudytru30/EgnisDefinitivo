@@ -41,6 +41,10 @@ enum class EEgnisAudioTrigger : uint8
 	CardPushPull UMETA(DisplayName = "Carta - Empujar / Atraer"),
 	/** Efecto de empujar/atraer: suena cuando el objetivo termina de desplazarse. */
 	CardTimeEffect UMETA(DisplayName = "Carta - Modificar temporizador"),
+	/** Intenta jugar una carta sin energia suficiente. */
+	NotEnoughEnergy UMETA(DisplayName = "Carta - Energia insuficiente"),
+	/** Carta rechazada por Aturdido, Asustado, Ira irrefrenable o fuera de rango. */
+	CardDenied UMETA(DisplayName = "Carta - No se puede jugar"),
 	
 	/** Empieza el combate (justo despues de desplegar las tropas). */
 	CombatStart UMETA(DisplayName = "Combate - Empieza"),
@@ -52,6 +56,8 @@ enum class EEgnisAudioTrigger : uint8
 	CombatVictory UMETA(DisplayName = "Combate - Victoria"),
 	/** El jugador pierde el combate. */
 	CombatDefeat UMETA(DisplayName = "Combate - Derrota"),
+	/** El jugador pulsa fin de turno y se acepta. */
+	EndTurnPressed UMETA(DisplayName = "Combate - Fin de turno (boton)"),
 	
 	/** Un enemigo ataca a un aliado en su turno. */
 	EnemyAttack UMETA(DisplayName = "Enemigo - Ataque"),
@@ -63,4 +69,12 @@ enum class EEgnisAudioTrigger : uint8
 	
 	/** Se abre el mapa (BeginPlay del mapa). Pensado para Music Rules: devuelve la musica al estado del mapa. */
 	MapEntered UMETA(DisplayName = "Mapa - Se abre"),
+	
+	/** Una pieza del jugador muere. Suena justo antes de desaparecer. */
+	AllyDied UMETA(DisplayName = "Muerte - Pieza del jugador"),
+	/** Una pieza enemiga muere. Suena justo antes de desaparecer. */
+	EnemyDied UMETA(DisplayName = "Muerte - Pieza enemiga"),
+
+	/** Un estado nuevo se aplica a un personaje. El sonido propio de cada estado esta en Status Events. */
+	StatusApplied UMETA(DisplayName = "Estado - Aplicado"),
 };
