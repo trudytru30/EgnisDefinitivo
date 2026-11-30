@@ -236,6 +236,27 @@ void UAudioManager::PlayCultSound(FGameplayTag Cult, AActor* Context)
 	PlayEvent2DWithPitch(Found->Get(), Character ? Character->GetAudioPitch() : 1.f);
 }
 
+void UAudioManager::PlayStatusSound(EStatusType Status, AActor* Context)
+{
+	// El general pasa por PlayTrigger, asi que tambien lanza OnAudioTrigger y las reglas de musica
+	PlayTrigger(EEgnisAudioTrigger::StatusApplied, nullptr, Context);
+	UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Estado %s"), *UEnum::GetValueAsString(Status));
+
+	if (!AudioData)
+	{
+		return;
+	}
+
+	const TObjectPtr<UFMODEvent>* Found = AudioData->StatusEvents.Find(Status);
+	if (!Found || !IsValid(Found->Get()))
+	{
+		return;
+	}
+
+	const ACharacterBase* Character = Cast<ACharacterBase>(Context);
+	PlayEvent2DWithPitch(Found->Get(), Character ? Character->GetAudioPitch() : 1.f);
+}
+
 // ── SFX ──────────────────────────────────────────────────────────────────────
 
 void UAudioManager::PlayAttackSound(int32 Index)

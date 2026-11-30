@@ -4,6 +4,7 @@
 #include "Engine/DataAsset.h"
 #include "CoreAndSystems/AudioTriggers.h"
 #include "GameplayTagContainer.h"
+#include "Components/StatusEffectTypes.h"
 #include "AudioDataAsset.generated.h"
 
 class UFMODEvent;
@@ -47,6 +48,10 @@ public:
 	// Las cartas grises no tienen culto, asi que solo suenan con el base.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD")
 	TMap<FGameplayTag, TObjectPtr<UFMODEvent>> CultEvents;
+	
+	// Sonido de cada estado alterado: suena ademas del general "Estado - Aplicado". Una fila por estado.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD")
+	TMap<EStatusType, TObjectPtr<UFMODEvent>> StatusEvents;
 	
 	// Evento de la musica del juego. Se arranca una sola vez y se controla con parametros globales de FMOD.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music")

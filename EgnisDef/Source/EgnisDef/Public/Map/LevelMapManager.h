@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "CoreAndSystems/AudioManager.h"
 #include "LevelMapManager.generated.h"
 
 class AMapNode;

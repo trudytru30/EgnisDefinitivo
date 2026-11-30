@@ -5,6 +5,7 @@
 #include "CoreAndSystems/AudioTriggers.h"
 #include "GameplayTagContainer.h"
 #include "Map/MapTypes.h"
+#include "Components/StatusEffectTypes.h"
 #include "AudioManager.generated.h"
 
 class UAudioDataAsset;
@@ -45,6 +46,11 @@ public:
 	// Suena el sonido del culto de una carta (el base lo lanza cada efecto). Context = quien juega la carta.
 	UFUNCTION(BlueprintCallable, Category = "Audio|FMOD")
 	void PlayCultSound(FGameplayTag Cult, AActor* Context = nullptr);
+	
+	// Suena un estado recien aplicado: el momento general "Estado - Aplicado" y, ademas, el evento de ese estado
+	// en Status Events. Context = el personaje afectado.
+	UFUNCTION(BlueprintCallable, Category = "Audio|FMOD")
+	void PlayStatusSound(EStatusType Status, AActor* Context = nullptr);
 
 	UPROPERTY(BlueprintAssignable, Category = "Audio|FMOD")
 	FOnAudioTrigger OnAudioTrigger;
