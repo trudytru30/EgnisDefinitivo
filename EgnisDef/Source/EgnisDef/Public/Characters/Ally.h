@@ -26,11 +26,16 @@ public:
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	void LossPoints(int32 Cost);
 	void GainPoints(int32 Bonus);
+	// Como GainPoints pero sin tope de MaxEnergy. La energia extra se pierde al reponerse al empezar el turno.
+	void GainPointsIgnoringMax(int32 Bonus);
 	void ResetEnergyForTurn();
 
 	UFUNCTION(BlueprintCallable, Category = "Setup")
 	virtual void InitializeFromData(UHeroDataAsset* HeroData);
 
+	virtual UFMODEvent* GetAttackSoundEvent() const override;
+	virtual float GetAudioPitch() const override;
+	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Setup")
 	TObjectPtr<UHeroDataAsset> HeroAsset = nullptr;
 
@@ -132,13 +137,18 @@ public:
 	// No gasta energia, no toca la mano y no comprueba CanAct (un aturdido tambien responde).
 	// Devuelve true si golpeo.
 	bool CounterAttack(ACharacterBase* Target);
+
+	// Mantiene GridMovementComponent::moveRange igual que el atributo Speed
+	void RefreshMoveRange();//movido a public cuando el characterbase entra o sale del rio
 	
 protected:
 	virtual void BeginPlay() override;
 	
-	// Mantiene GridMovementComponent::moveRange igual que el atributo Speed
-	void RefreshMoveRange();
+	
 	void OnSpeedChanged(const struct FOnAttributeChangeData& Data);
+	
+	UFUNCTION()
+	void OnStatusesChanged();
 
 	void GrantHeroAbilities(const UHeroDataAsset* HeroData);
 

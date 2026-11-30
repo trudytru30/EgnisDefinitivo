@@ -12,15 +12,13 @@
 #include "Abilities/EgnisAbilityLibrary.h"
 #include "CoreAndSystems/CombatLibrary.h"
 #include "Cards/EgnisCardSettings.h"
-#include "Components/RelicComponent.h"
-#include "CoreAndSystems/RunProgressionSubsystem.h"
-#include "Engine/GameInstance.h"
+#include "Components/StatusEffectComponent.h"
+#include "FMODEvent.h"
 
 AAlly::AAlly()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	MoveComp = CreateDefaultSubobject<UGridMovementComponent>(TEXT("MoveComp"));
-	RelicComp = CreateDefaultSubobject<URelicComponent>(TEXT("RelicComp"));
 
 	ModelMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ModelMesh"));
 	ModelMesh->SetupAttachment(GetCapsuleComponent());
@@ -47,17 +45,20 @@ void AAlly::BeginPlay()
 		ASC->GetGameplayAttributeValueChangeDelegate(UCharacterStatsAttributeSet::GetSpeedAttribute())
 			.AddUObject(this, &AAlly::OnSpeedChanged);
 	}
-
-	// Las reliquias se aplican tras inicializar GAS, la vida y el observador de Speed.
-	// Las invocaciones no representan una ficha equipada de la caravana.
-	if (!bIsSummon && HeroAsset && GetGameInstance())
+	
+	// Ralentizado: al aplicarse o caducar un estado hay que recalcular el movimiento
+	if (StatusComp)
 	{
-		RelicComp->InitializeFromRun(GetGameInstance()->GetSubsystem<URunProgressionSubsystem>(),
-			URunProgressionSubsystem::GetHeroId(HeroAsset));
+		StatusComp->OnStatusChanged.AddUniqueDynamic(this, &AAlly::OnStatusesChanged);
 	}
 }
 
 void AAlly::OnSpeedChanged(const FOnAttributeChangeData& Data)
+{
+	RefreshMoveRange();
+}
+
+void AAlly::OnStatusesChanged()
 {
 	RefreshMoveRange();
 }
@@ -69,7 +70,14 @@ void AAlly::RefreshMoveRange()
 		return;
 	}
 
-	MoveComp->moveRange = GetCharacterSpeed();
+	const int32 Speed = GetCharacterSpeed();
+	const int32 NewRange = UEgnisCombatLibrary::GetSlowedRange(this, Speed);
+	if (NewRange != Speed)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Ralentizado] %s: movimiento %d -> %d"), *GetName(), Speed, NewRange);
+	}
+
+	MoveComp->moveRange = NewRange;
 	if (MoveComp->moveRange <= 0)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Aliado %s: Speed 0, no podra moverse."), *GetName());
@@ -227,6 +235,20 @@ void AAlly::GainPoints(int32 Bonus)
 		UEnergyAttributeSet::GetEnergyAttribute(), EGameplayModOp::Additive, +Bonus);
 }
 
+void AAlly::GainPointsIgnoringMax(int32 Bonus)
+{
+	if (!EnergyAttributeSet || !GetAbilitySystemComponent() || Bonus <= 0)
+	{
+		return;
+	}
+
+	// ApplyModToAttribute es sincrono: el flag solo vale durante esta ganancia
+	EnergyAttributeSet->bAllowOverMax = true;
+	GetAbilitySystemComponent()->ApplyModToAttribute(
+		UEnergyAttributeSet::GetEnergyAttribute(), EGameplayModOp::Additive, +Bonus);
+	EnergyAttributeSet->bAllowOverMax = false;
+}
+
 void AAlly::ResetEnergyForTurn()
 {
 	if (EnergyAttributeSet && GetAbilitySystemComponent())
@@ -250,7 +272,7 @@ int32 AAlly::GetEffectiveRange(const UBaseCard* Card) const
 	{
 		return 0;
 	}
-	return Card->GetRange() + GetCharacterRange();
+	return Card->GetRange() + GetCharacterRange() + Card->GetExtraRange(this);
 }
 
 bool AAlly::HasArchetypeColor(EColorType Color) const
@@ -371,4 +393,14 @@ bool AAlly::CounterAttack(ACharacterBase* Target)
 	UE_LOG(LogTemp, Log, TEXT("[%s] Riposte -> %s con %s"), *GetName(), *Target->GetName(), *RiposteCard->GetName());
 	RiposteCard->ExecuteAgainst(this, Target);
 	return true;
+}
+
+UFMODEvent* AAlly::GetAttackSoundEvent() const
+{
+	return HeroAsset ? HeroAsset->AttackSound : nullptr;
+}
+
+float AAlly::GetAudioPitch() const
+{
+	return HeroAsset ? HeroAsset->PitchModifier : 1.f;
 }

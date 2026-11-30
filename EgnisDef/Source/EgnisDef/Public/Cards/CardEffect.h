@@ -2,11 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "CardTarget.h"
+#include "CardDisplayTypes.h"
 #include "Characters/CharacterBase.h"
 #include "CardEffect.generated.h"
 
 class UDeckManager;
 class UFMODEvent;
+class UTexture2D;
 
 UCLASS(Blueprintable, Abstract)
 class EGNISDEF_API UCardEffect : public UObject
@@ -16,15 +18,26 @@ class EGNISDEF_API UCardEffect : public UObject
 public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Effect")
-	ECardTarget Target = ECardTarget::None;
+	ECardTarget Target = ECardTarget::Self;
 
 	// Sonido propio de este efecto (evento FMOD). Si se deja vacio suena el evento general de ese tipo
 	// de efecto que haya en la tabla Trigger Events del AudioDataAsset.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Effect|Audio")
 	TObjectPtr<UFMODEvent> SoundOverride;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Effect|Card UI")
+	TObjectPtr<UTexture2D> Icon;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Effect|Card UI")
+	ECardEffectPolarity Polarity = ECardEffectPolarity::Auto;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Effect|Card UI")
+	bool bShowOnCard = true;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Effect|Card UI")
+	bool bShowValue = true;
 	
 #pragma region Effects
-	virtual void Execute_None(UDeckManager* Deck) {};
 	virtual void Execute_Ally(ACharacterBase* Self, ACharacterBase* Ally) {};
 	virtual void Execute_Enemy(ACharacterBase* Self, ACharacterBase* Enemy) {};
 	virtual void Execute_Obstacle(ACharacterBase* Self, class AObstacleBase* Obstacle) {};
@@ -35,6 +48,9 @@ public:
 	// Solo para efectos con Target Tile. Se consulta antes de gastar la energia y la carta, asi un clic invalido
 	// se ignora y la carta se queda en la mano.
 	virtual bool CanTargetTile(const ACharacterBase* Self, const FTileCoord& Tile) const { return true; }
+	// Para efectos con Target Ally o Enemy. Se consulta antes de gastar la energia y la carta (igual que CanTargetTile),
+	// asi un objetivo invalido se ignora y la carta se queda en la mano.
+	virtual bool CanTargetCharacter(const ACharacterBase* Self, const ACharacterBase* Victim) const { return true; }
 
 	// Hooks para cartas/efectos que hacen algo por el simple
 	// hecho de estar en la mano, sin necesidad de jugarlas
@@ -44,5 +60,12 @@ public:
 	// obligadas a implementarlo si no lo necesitan.
 	virtual void Execute_OnHandEnter(ACharacterBase* Owner) {};
 	virtual void Execute_OnHandLeave(ACharacterBase* Owner) {};
+	
+	// Se llama al terminar el turno del jugador si la carta sigue en la mano (BattleManager::EndTurn).
+	// Vacio por defecto, igual que OnHandEnter/OnHandLeave.
+	virtual void Execute_OnTurnEndInHand(UDeckManager* Deck) {};
+
+	// Rango extra que este efecto suma al de la carta (por ejemplo, el movimiento antes de golpear en Card_MoveEffect).
+	virtual int32 GetExtraRange(const ACharacterBase* Self) const { return 0; }
 #pragma endregion
 };

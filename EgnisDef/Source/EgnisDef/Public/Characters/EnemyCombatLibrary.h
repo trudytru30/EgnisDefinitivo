@@ -75,7 +75,17 @@ public:
 	//ATAQUE AREA
 	UFUNCTION(BlueprintCallable, Category = "Enemy|Combat")
 	static ACharacterBase* FindHeroByHealth(const AEnemy* Enemy, bool bMostHealth = true, bool bOnlyInAttackRange = true);
+	
+	// Atraccion Espiritual: El heroe vivo mas cercano con ese estado. Devuelve nullptr si el enemigo
+	// no esta poseido por espiritus o nadie lo tiene. Con bOnlyInAttackRange solo cuenta si puede atacarle
+	UFUNCTION(BlueprintPure, Category = "Enemy|Combat")
+	static ACharacterBase* GetSpiritAttractionTarget(const AEnemy* Enemy, bool bOnlyInAttackRange = false);
 
+	// Perfumar: true si este enemigo esta perfumado por Target (lo ignora: no lo ataca ni va a por el).
+	// No aplica si Target es su provocador de Atraccion Espiritual: esa manda
+	UFUNCTION(BlueprintPure, Category = "Enemy|Combat")
+	static bool IsPerfumeIgnored(const AEnemy* Enemy, const ACharacterBase* Target);
+	
 	UFUNCTION(BlueprintCallable, Category = "Enemy|Combat")
 	static int32 FindBestAreaCenter(const AEnemy* Attacker, int32 Radius, FTileCoord& OutCenter);
 
@@ -130,6 +140,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Enemy|Movement")
 	static bool FindTileTowards(const AEnemy* Enemy, const ACharacterBase* Target, FTileCoord& OutTile);
 
+	//Distancia ANDANDO (4 direcciones) desde cada casilla hasta Goal, rodeando obstaculos y huecos.
+	//Los personajes no bloquean (se mueven). Las casillas sin camino no salen en el mapa.
+	static void BuildPathDistanceMap(const ABoard* Board, const FTileCoord& Goal, TMap<FTileCoord, int32>& OutDistance);
+
+	//Casillas que hay que andar de From a To rodeando obstaculos y huecos (-1 = no hay camino)
+	UFUNCTION(BlueprintPure, Category = "Enemy|Movement")
+	static int32 GetPathDistance(const AEnemy* Enemy, FTileCoord From, FTileCoord To);
+	
 	//FindTileTowards + EnemyMoveToTile
 	UFUNCTION(BlueprintCallable, Category = "Enemy|Movement")
 	static bool EnemyMoveTowards(AEnemy* Enemy, ACharacterBase* Target);
@@ -139,5 +157,5 @@ public:
 	
 private:
 	static bool IsTileBlockingSight(const ABoard* Board, const FTileCoord& Tile);
-	static void BuildReachableMap(const AEnemy* Enemy, TMap<FTileCoord, int32>& OutSteps);
+	static void BuildReachableMap(const AEnemy* Enemy, TMap<FTileCoord, int32>& OutSteps, TMap<FTileCoord, FTileCoord>* OutParents = nullptr);
 };

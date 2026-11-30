@@ -10,7 +10,7 @@ class UAudioManager;
 enum class EActionId : uint8;
 class UActionDataAsset;
 class UEnemyArchetypeDataAsset;
-
+class UFMODEvent;
 
 //Que accion ha hecho el enemigo(para animaciones / efectos)
 UENUM(BlueprintType)
@@ -42,6 +42,8 @@ class EGNISDEF_API AEnemy : public ACharacterBase
 public:
 
 	AEnemy();
+	
+	virtual void Tick(float DeltaTime) override;
 
 	//estadisticas de la tabla
 	//mira que fila de la tabla es este enemigo
@@ -63,7 +65,7 @@ public:
 	float GetPower() const { return Power; }
 
 	UFUNCTION(BlueprintPure, Category = "Enemy|Stats")
-	int32 GetMoveRange() const { return MoveRange; }
+	int32 GetMoveRange() const;
 
 	UFUNCTION(BlueprintPure, Category = "Enemy|Stats")
 	int32 GetAttackRange() const { return AttackRange; }
@@ -75,7 +77,19 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|Combat")
 	bool bAttacksOverObstacles = false;	
 	
-	virtual void Tick(float DeltaTime) override;
+	// Atraccion Espiritual: si es true, este enemigo prioriza atacar a quien tenga ese estado
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|Spirits")
+	bool bPossessedBySpirits = false;
+	
+	// Audio: ataque propio de este enemigo (suena ademas del general "Enemigo - Ataque") y pitch
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|Audio")
+	TObjectPtr<UFMODEvent> AttackSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|Audio", meta = (ClampMin = "0.25", ClampMax = "4.0"))
+	float PitchModifier = 1.f;
+
+	virtual UFMODEvent* GetAttackSoundEvent() const override;
+	virtual float GetAudioPitch() const override;
 	
 	//Selecionar Arquetipo
 	UPROPERTY(EditDefaultsOnly,BlueprintReadOnly, Category = "Enemy|Data")
@@ -110,20 +124,51 @@ public:
 	int32 DamageBuffTurnsLeft = 0;
 
 	
+	// Lo pone el entorno del combate (Lluvia de corrupcion). Vale 1 / 0 si no hay entorno
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category="Enemy|Combat")
+	float EnvDamageMultiplier = 1.f;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category="Enemy|Combat")
+	int32 EnvMoveRangeBonus = 0;
+
 	UFUNCTION(BlueprintPure, Category="Enemy|Combat")
-	float GetDamageMultiplier() const { return 1.f + (DamageBuffTurnsLeft > 0 ? DamageBuffPercent : 0.f) / 100.f; }
+	float GetDamageMultiplier() const { return (1.f + (DamageBuffTurnsLeft > 0 ? DamageBuffPercent : 0.f) / 100.f) * EnvDamageMultiplier; }
 
 	
 	void AddDamageBuff(float Percent, int32 Turns, bool bAppliedDuringOwnTurn);
 
 	//Lo llama el AIController al terminar el turno de este enemigo
-	virtual void OnOwnTurnFinished();	
+	virtual void OnOwnTurnFinished();
 
+	//ghol
+	virtual void OnEnemyPhaseStarted() {}
+	virtual bool ConsumeExtraTurn() { return false; }
 
 	//Orden en el turno enemigo: los numeros mas bajos actuan antes (empate = orden de aparicion)
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|AI")
 	int32 TurnOrder = 0;
 
+	//Segundos que tarda en pasar de una casilla a la siguiente (0 = se teletransporta como antes)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Movement", meta = (ClampMin = "0.0"))
+	float SecondsPerTile = 0.25f; 
+
+	//Altura del saltito en cada casilla (0 = se desliza)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Movement", meta = (ClampMin = "0.0"))
+	float HopHeight = 0.f; //[Nicky]
+
+	//Recorre las casillas en orden. La logica ya tiene que estar en la casilla final
+	void MoveAlongTiles(const TArray<FTileCoord>& Tiles); 
+
+	UFUNCTION(BlueprintPure, Category = "Enemy|Movement") 
+	bool IsMovingOnBoard() const { return MoveDurations.Num() > 0; } 
+
+	float GetMoveSecondsLeft() const; 
+
+	//Salta al llegar a la casilla final (para parar la animacion de andar)
+	UFUNCTION(BlueprintImplementableEvent, Category = "Enemy|Animation") 
+	void OnEnemyArrived(); 
+
+	
 	//conexiones para animaciones / efectos
 	//Se implementan en el BP del enemigo (Add Event)
 
@@ -177,4 +222,10 @@ private:
 
 	bool ApplyStatsFromTable();
 	bool bSkipNextBuffDecrement = false;
+
+	void TickBoardMove(float DeltaTime); 
+	TArray<FVector> MovePoints;
+	TArray<float> MoveDurations;
+	int32 MoveSegment = 0;
+	float MoveElapsed = 0.f;
 };

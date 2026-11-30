@@ -10,6 +10,9 @@
 #include "Abilities/EgnisAbilityLibrary.h"
 #include "Cards/Card_AttackEffect.h"
 #include "Cards/Card_AreaDamageEffect.h"
+#include "Components/GridMovementComponent.h"
+#include "Progression/RunModifierSubsystem.h"
+#include "Engine/GameInstance.h"
 
 namespace
 {
@@ -34,6 +37,16 @@ float UEgnisCombatLibrary::CalculateDamage(const ACharacterBase* Source, const A
 		Damage *= 0.5f;
 	}
 
+	// Modificadores de la run: solo afectan a los aliados desplegados
+	{
+		const UWorld* World = Source ? Source->GetWorld() : (Target ? Target->GetWorld() : nullptr);
+		const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+		if (const URunModifierSubsystem* Mods = GI ? GI->GetSubsystem<URunModifierSubsystem>() : nullptr)
+		{
+			Damage *= Mods->GetDamageDealtMultiplier(Source) * Mods->GetDamageTakenMultiplier(Target);
+		}
+	}
+	
 	// Expuesto: el objetivo recibe el doble de daño
 	if (HasStatusTag(Target, TAG_Status_Exposed))
 	{
@@ -73,9 +86,16 @@ float UEgnisCombatLibrary::GetThornsDamage(const ACharacterBase* Target, float D
 
 float UEgnisCombatLibrary::GetAttackPower(const ACharacterBase* Character)
 {
-	if (const AAlly* Ally = Cast<AAlly>(Character)) return Ally->GetCharacterPower();
-	if (const AEnemy* Enemy = Cast<AEnemy>(Character)) return Enemy->GetPower();
-	return 0.f;
+	float Power = 0.f;
+    	if (const AAlly* Ally = Cast<AAlly>(Character)) Power = Ally->GetCharacterPower();
+    	else if (const AEnemy* Enemy = Cast<AEnemy>(Character)) Power = Enemy->GetPower();
+    
+    	// Extasiado: bonus plano al poder (la piedad de quien lo lanzo)
+		if (IsValid(Character) && Character->StatusComp)
+		{
+			Power += Character->StatusComp->GetStatusMagnitude(EStatusType::Status_Ecstatic);
+		}
+		return Power;
 }
 
 void UEgnisCombatLibrary::ApplyPureDamage(ACharacterBase* Target, float Amount)
@@ -225,6 +245,12 @@ bool UEgnisCombatLibrary::IsCardTargetInRange(const UBaseCard* Card, const AAlly
 	{
 		return true;
 	}
+	
+	// Efectos que rechazan ciertos objetivos (por ejemplo, empujar o tirar de uno mismo)
+	if (TargetCharacter && CardTarget != ECardTarget::Tile && !Card->CanTargetCharacter(Caster, TargetCharacter))
+	{
+		return false;
+	}
 
 	//Taunt
 	if (CardTarget == ECardTarget::Enemy && Caster->StatusComp)
@@ -234,6 +260,18 @@ bool UEgnisCombatLibrary::IsCardTargetInRange(const UBaseCard* Card, const AAlly
 		{
 			UE_LOG(LogTemp, Log, TEXT("[Taunt] %s esta provocado por %s: solo puede apuntarle a el."),
 				*Caster->GetName(), *Taunter->GetName());
+			return false;
+		}
+	}
+	
+	// Atraccion Espiritual: provocado por una criatura enemiga, solo puede apuntarle a ella
+	if (CardTarget == ECardTarget::Enemy && Caster->StatusComp)
+	{
+		ACharacterBase* Provoker = Caster->StatusComp->GetStatusSource(EStatusType::Status_SpiritAttraction);
+		if (IsValid(Provoker) && Provoker->GetCurrentHealth() > 0.f && Provoker->GetTeam() != 0 && TargetCharacter != Provoker)
+		{
+			UE_LOG(LogTemp, Verbose, TEXT("[Atraccion] %s esta provocado por %s: solo puede apuntarle a el."),
+				*Caster->GetName(), *Provoker->GetName());
 			return false;
 		}
 	}
@@ -290,4 +328,83 @@ bool UEgnisCombatLibrary::IsCardTargetInRange(const UBaseCard* Card, const AAlly
 		return false;
 	}
 	return true;
+}
+
+int32 UEgnisCombatLibrary::GetSlowedRange(const ACharacterBase* Character, int32 BaseRange)
+{
+	if (BaseRange <= 0 || !IsValid(Character))
+	{
+		return BaseRange;
+	}
+
+	const bool bSlowed = Character->StatusComp && Character->StatusComp->HasStatus(EStatusType::Status_Slowed);
+	//Zona de rio: dentro del agua tambien va a la mitad (no se suma con Ralentizado)
+	const bool bInRiver = Character->Board && Character->Board->GetTileType(Character->CurrentTile) == ETileType::Water;
+	if (!bSlowed && !bInRiver)
+	{
+		return BaseRange;
+	}
+
+	const float Factor = Character->StatusComp ? Character->StatusComp->SlowMovementFactor : 0.5f;
+	// El margen pequeño evita que un error de decimales suba o baje un punto de mas
+	return FMath::Max(1, FMath::CeilToInt(BaseRange * Factor - KINDA_SMALL_NUMBER));
+}
+
+ACharacterBase* UEgnisCombatLibrary::GetFearSource(const ACharacterBase* Character)
+{
+	if (!Character || !Character->StatusComp || !HasStatusTag(Character, TAG_Status_Frightened))
+	{
+		return nullptr;
+	}
+	ACharacterBase* Source = Character->StatusComp->GetStatusSource(EStatusType::Status_Frightened);
+	return IsValid(Source) ? Source : nullptr;
+}
+
+void UEgnisCombatLibrary::FilterFleeTiles(const ACharacterBase* Character, TArray<FTileCoord>& Tiles)
+{
+	const ACharacterBase* FearSource = GetFearSource(Character);
+	if (!FearSource || Tiles.IsEmpty())
+	{
+		return;
+	}
+
+	// Misma distancia Manhattan que el rango de las cartas
+	auto DistanceToSource = [FearSource](const FTileCoord& Tile)
+	{
+		return FMath::Abs(Tile.X - FearSource->CurrentTile.X) + FMath::Abs(Tile.Y - FearSource->CurrentTile.Y);
+	};
+
+	int32 BestDistance = 0;
+	for (const FTileCoord& Tile : Tiles)
+	{
+		BestDistance = FMath::Max(BestDistance, DistanceToSource(Tile));
+	}
+
+	// Si ni la mejor casilla lo aleja mas de lo que ya esta, no hay a donde huir
+	if (BestDistance <= DistanceToSource(Character->CurrentTile))
+	{
+		Tiles.Reset();
+		return;
+	}
+
+	Tiles.RemoveAll([&](const FTileCoord& Tile) { return DistanceToSource(Tile) != BestDistance; });
+}
+
+bool UEgnisCombatLibrary::MustFleeBeforeActing(const ACharacterBase* Character)
+{
+	if (!Character || Character->bHasMoved || !GetFearSource(Character))
+	{
+		return false;
+	}
+
+	UGridMovementComponent* MoveComp = Character->FindComponentByClass<UGridMovementComponent>();
+	if (!MoveComp)
+	{
+		return false;
+	}
+
+	// getRachableTiles ya devuelve la lista filtrada para huir (y vacia si esta paralizado)
+	TArray<FTileCoord> Tiles;
+	MoveComp->getRachableTiles(Tiles);
+	return !Tiles.IsEmpty();
 }

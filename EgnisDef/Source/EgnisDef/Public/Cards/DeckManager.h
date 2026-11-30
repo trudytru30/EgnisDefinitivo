@@ -43,6 +43,15 @@ public:
 	UFUNCTION(BlueprintPure, Category="Cards")
 	TArray<UBaseCard*> GetDiscardPile() const { return DiscardedPile; }
 
+	UFUNCTION(BlueprintPure, Category="Cards")
+	TArray<UBaseCard*> GetDrawPile() const { return DrawPile; }
+
+	UFUNCTION(BlueprintPure, Category="Cards")
+	TArray<UBaseCard*> GetConsumedPile() const { return ConsumedPile; }
+
+	UFUNCTION(BlueprintPure, Category="Cards")
+	TArray<UBaseCard*> GetCombatDeck() const { return Deck; }
+
 	UFUNCTION(BlueprintCallable, Category="Cards")
 	bool ReturnCardFromDiscardToHand(UBaseCard* Card);
 	// Consumir: saca la carta de la mano o de las pilas y la guarda en ConsumedPile hasta que acabe el combate.
@@ -124,6 +133,10 @@ public:
 	int32 GetMaxHandSize();
 	TArray<UBaseCard*> GetHand();
 	void SetDeck(const TArray<UBaseCard*>& InDeck);
+	
+	// Efimero: tras jugar una carta, las efimeras que sigan en la mano se descartan y se sustituyen por cartas robadas.
+	// PlayedCard es la que se acaba de jugar: sigue en Hand hasta que quien llama la descarta, y no cuenta.
+	void ReplaceEphemeralCardsInHand(const UBaseCard* PlayedCard);
 #pragma endregion
 
 private:
