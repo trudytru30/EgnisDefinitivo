@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "GameplayTagContainer.h"
+#include "Components/StatusEffectTypes.h"
 #include "RelicDataAsset.generated.h"
 
 class UGameplayAbility;
@@ -41,6 +42,28 @@ struct EGNISDEF_API FRelicHealOnEventConfig
 	// Opcional: filtra el culto del evento (InstigatorTags), no el del portador.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Healing", meta = (Categories = "Cult"))
 	FGameplayTag RequiredCult;
+
+	bool Validate(FString& OutError) const;
+};
+
+// Aplica un estado por turnos al enemigo seleccionado que llega como Target del evento.
+USTRUCT(BlueprintType)
+struct EGNISDEF_API FRelicStatusOnEventConfig
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Status", meta = (Categories = "Event"))
+	FGameplayTag EventTag;
+
+	// Opcional: culto de la carta/evento, no del personaje que lleva la reliquia.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Status", meta = (Categories = "Cult"))
+	FGameplayTag RequiredCult;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Status")
+	EStatusType Status = EStatusType::Status_Slowed;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Status", meta = (ClampMin = "1"))
+	int32 Turns = 1;
 
 	bool Validate(FString& OutError) const;
 };
@@ -105,6 +128,10 @@ public:
 	// Se usa cuando GrantedAbilities contiene RelicHealOnEventAbility o una clase hija.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Abilities|Healing")
 	FRelicHealOnEventConfig HealOnEvent;
+
+	// Se usa cuando GrantedAbilities contiene RelicStatusOnEventAbility o una clase hija.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Abilities|Status")
+	FRelicStatusOnEventConfig StatusOnEvent;
 
 	bool ValidateDefinition(FString& OutError) const;
 

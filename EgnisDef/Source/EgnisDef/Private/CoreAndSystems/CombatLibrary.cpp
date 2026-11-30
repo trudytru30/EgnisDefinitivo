@@ -339,7 +339,8 @@ int32 UEgnisCombatLibrary::GetSlowedRange(const ACharacterBase* Character, int32
 
 	const bool bSlowed = Character->StatusComp && Character->StatusComp->HasStatus(EStatusType::Status_Slowed);
 	//Zona de rio: dentro del agua tambien va a la mitad (no se suma con Ralentizado)
-	const bool bInRiver = Character->Board && Character->Board->GetTileType(Character->CurrentTile) == ETileType::Water;
+	const bool bInRiver = Character->Board && Character->Board->GetTileType(Character->CurrentTile) == ETileType::Water
+		&& !UEgnisAbilityLibrary::HasRule(Character, TAG_Rule_Movement_IgnoreRiverPenalty);
 	if (!bSlowed && !bInRiver)
 	{
 		return BaseRange;
