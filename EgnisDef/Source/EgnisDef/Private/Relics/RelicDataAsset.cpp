@@ -2,6 +2,32 @@
 #include "Abilities/GameplayAbility.h"
 #include "GameplayEffect.h"
 #include "Misc/DataValidation.h"
+#include "Abilities/RelicHealOnEventAbility.h"
+#include "CoreAndSystems/EgnisGameplayTags.h"
+
+bool FRelicHealOnEventConfig::Validate(FString& OutError) const
+{
+	OutError.Reset();
+	if (!EventTag.IsValid() || !HealEffect || HealEffect->HasAnyClassFlags(CLASS_Abstract)
+		|| !FMath::IsFinite(Amount) || Amount <= 0.f)
+	{
+		OutError = TEXT("HealOnEvent necesita un evento, un GE concreto y una cantidad positiva finita.");
+		return false;
+	}
+	if (HealEffect.GetDefaultObject()->DurationPolicy != EGameplayEffectDurationType::Instant)
+	{
+		OutError = TEXT("HealOnEvent necesita un GE Instant: la curacion no se retira al desequipar.");
+		return false;
+	}
+	if ((Target != ERelicHealTarget::Self && Target != ERelicHealTarget::NearbyAllies)
+		|| (Target == ERelicHealTarget::NearbyAllies && Radius <= 0)
+		|| (RequiredCult.IsValid() && !RequiredCult.MatchesTag(TAG_Cult)))
+	{
+		OutError = TEXT("HealOnEvent necesita un destinatario valido, radio positivo para aliados y un filtro de culto valido.");
+		return false;
+	}
+	return true;
+}
 
 bool URelicDataAsset::ValidateDefinition(FString& OutError) const
 {
@@ -21,6 +47,10 @@ bool URelicDataAsset::ValidateDefinition(FString& OutError) const
 			return false;
 		}
 		SeenAbilities.Add(AbilityClass.Get());
+		if (AbilityClass->IsChildOf(URelicHealOnEventAbility::StaticClass()) && !HealOnEvent.Validate(OutError))
+		{
+			return false;
+		}
 	}
 
 	for (const FRelicEquippedEffect& Entry : EquippedEffects)
