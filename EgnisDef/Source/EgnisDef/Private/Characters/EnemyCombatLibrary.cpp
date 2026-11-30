@@ -113,6 +113,23 @@ bool UEnemyCombatLibrary::IsTileBlockingSight(const ABoard* Board, const FTileCo
 	return Cast<AObstacleBase>(Board->GetTileOccupant(Tile)) != nullptr;
 }
 
+bool UEnemyCombatLibrary::IsTileWall(const ABoard* Board, const FTileCoord& Tile)
+{
+	return !Board->IsInside(Tile) || Board->GetTileType(Tile) == ETileType::Void || IsTileBlockingSight(Board, Tile);
+}
+
+bool UEnemyCombatLibrary::IsDiagonalStepClear(const ABoard* Board, const FTileCoord& From, const FTileCoord& Dir)
+{
+	//paso recto: no hay esquina que cortar
+	if (Dir.X == 0 || Dir.Y == 0)
+	{
+		return true;
+	}
+	//las dos casillas rectas que rodean la diagonal no pueden ser pared
+	return !IsTileWall(Board, FTileCoord(From.X + Dir.X, From.Y))
+		&& !IsTileWall(Board, FTileCoord(From.X, From.Y + Dir.Y));
+}
+
 bool UEnemyCombatLibrary::HasLineOfSight(const ABoard* Board, const FTileCoord& From, const FTileCoord& To)
 {
 	if (!Board)
@@ -686,7 +703,9 @@ void UEnemyCombatLibrary::BuildReachableMap(const AEnemy* Enemy, TMap<FTileCoord
 
 	const ABoard* Board = Enemy->Board;
 	const int32 MaxSteps = UEgnisCombatLibrary::CanMove(Enemy) ? Enemy->GetMoveRange() : 0;
-	static const FTileCoord Dirs[4] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1} };
+	//4 rectas primero y despues 4 diagonales; cada paso (recto o diagonal) cuesta 1
+	static const FTileCoord AllDirs[8] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1} };
+	const TArrayView<const FTileCoord> Dirs(AllDirs, Enemy->bCanMoveDiagonally ? 8 : 4);
 
 	//Busqueda por anchura: primero todas las casillas a 1 paso, luego a 2...
 	TArray<FTileCoord> Frontier;
@@ -706,7 +725,8 @@ void UEnemyCombatLibrary::BuildReachableMap(const AEnemy* Enemy, TMap<FTileCoord
 		{
 			const FTileCoord Next(Tile.X + Dir.X, Tile.Y + Dir.Y);
 			//IsTileOccupied ya cuenta fuera del tablero y huecos (Void) como ocupadas
-			if (OutSteps.Contains(Next) || Board->IsTileOccupied(Next) || IsTileBlockingSight(Board, Next))
+			if (OutSteps.Contains(Next) || Board->IsTileOccupied(Next) || IsTileBlockingSight(Board, Next)
+				|| !IsDiagonalStepClear(Board, Tile, Dir))
 			{
 				continue;
 			}
@@ -792,7 +812,7 @@ bool UEnemyCombatLibrary::EnemyMoveToTile(AEnemy* Enemy, const FTileCoord& Targe
 }
 
 //Distancia andando hasta Goal: busqueda por anchura desde Goal hacia fuera
-void UEnemyCombatLibrary::BuildPathDistanceMap(const ABoard* Board, const FTileCoord& Goal, TMap<FTileCoord, int32>& OutDistance)
+void UEnemyCombatLibrary::BuildPathDistanceMap(const ABoard* Board, const FTileCoord& Goal, TMap<FTileCoord, int32>& OutDistance, bool bAllowDiagonal)
 {
 	OutDistance.Reset();
 	if (!Board || !Board->IsInside(Goal))
@@ -800,7 +820,8 @@ void UEnemyCombatLibrary::BuildPathDistanceMap(const ABoard* Board, const FTileC
 		return;
 	}
 
-	static const FTileCoord Dirs[4] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1} };
+	static const FTileCoord AllDirs[8] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1} };
+	const TArrayView<const FTileCoord> Dirs(AllDirs, bAllowDiagonal ? 8 : 4);
 	TArray<FTileCoord> Frontier;
 	Frontier.Add(Goal);
 	OutDistance.Add(Goal, 0);
@@ -815,7 +836,7 @@ void UEnemyCombatLibrary::BuildPathDistanceMap(const ABoard* Board, const FTileC
 			//fuera, hueco u obstaculo = no se pasa (los personajes si, porque se mueven)
 			if (OutDistance.Contains(Next) || !Board->IsInside(Next)
 				|| Board->GetTileType(Next) == ETileType::Void || IsTileBlockingSight(Board, Next)
-				|| Board->IsTileBlocked(Next))
+				|| Board->IsTileBlocked(Next) || !IsDiagonalStepClear(Board, Tile, Dir))
 			{
 				continue;
 			}
@@ -832,7 +853,7 @@ int32 UEnemyCombatLibrary::GetPathDistance(const AEnemy* Enemy, FTileCoord From,
 		return -1;
 	}
 	TMap<FTileCoord, int32> Dist;
-	BuildPathDistanceMap(Enemy->Board, To, Dist);
+	BuildPathDistanceMap(Enemy->Board, To, Dist, Enemy->bCanMoveDiagonally);
 	const int32* Found = Dist.Find(From);
 	return Found ? *Found : -1;
 }
@@ -849,7 +870,7 @@ bool UEnemyCombatLibrary::FindTileTowards(const AEnemy* Enemy, const ACharacterB
 
 	//Lo que hay que andar desde cada casilla hasta el objetivo, rodeando obstaculos y huecos
 	TMap<FTileCoord, int32> PathDist;
-	BuildPathDistanceMap(Enemy->Board, Target->CurrentTile, PathDist);
+	BuildPathDistanceMap(Enemy->Board, Target->CurrentTile, PathDist, Enemy->bCanMoveDiagonally);
 
 	bool bBestCanAttack = false;
 	int32 BestDistance = MAX_int32;
@@ -969,7 +990,7 @@ bool UEnemyCombatLibrary::FindTileTowardsHeroesCenter(const AEnemy* Enemy, FTile
 
 	//Distancia andando al centro (rodeando)
 	TMap<FTileCoord, int32> PathDist;
-	BuildPathDistanceMap(Enemy->Board, Center, PathDist);
+	BuildPathDistanceMap(Enemy->Board, Center, PathDist, Enemy->bCanMoveDiagonally);
 
 	int32 BestDistance = MAX_int32;
 	int32 BestSteps = MAX_int32;

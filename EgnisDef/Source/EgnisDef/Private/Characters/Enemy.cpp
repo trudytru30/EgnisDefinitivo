@@ -70,7 +70,8 @@ void AEnemy::MoveAlongTiles(const TArray<FTileCoord>& Tiles)
 	for (int32 i = 1; i < Tiles.Num(); ++i)
 	{
 		MovePoints.Add(GetStandLocationForTile(Tiles[i]));
-		const int32 Dist = FMath::Abs(Tiles[i].X - Tiles[i - 1].X) + FMath::Abs(Tiles[i].Y - Tiles[i - 1].Y);
+		//un paso en diagonal tarda lo mismo que uno recto
+		const int32 Dist = FMath::Max(FMath::Abs(Tiles[i].X - Tiles[i - 1].X), FMath::Abs(Tiles[i].Y - Tiles[i - 1].Y));
 		MoveDurations.Add(SecondsPerTile * FMath::Max(1, Dist));
 	}
 	UE_LOG(LogTemp, Log, TEXT("[EnemyMove] %s anda %d tramos (%.2f s)."), *GetName(), MoveDurations.Num(), GetMoveSecondsLeft());
@@ -138,13 +139,18 @@ void AEnemy::MoveTowardClosesPlayer()
 	const FTileCoord Start = CurrentTile;
 	const FTileCoord Goal = Target->CurrentTile;
 
-	// Candidatas: 4 direcciones rectas
-	const FIntPoint Dirs[4] = {
+	// Candidatas: 4 direcciones rectas + 4 diagonales (si bCanMoveDiagonally)
+	const FIntPoint AllDirs[8] = {
 		FIntPoint( 1,  0), // derecha
 		FIntPoint(-1,  0), // izquierda
 		FIntPoint( 0,  1), // arriba
-		FIntPoint( 0, -1)  // abajo
+		FIntPoint( 0, -1), // abajo
+		FIntPoint( 1,  1), // diagonales
+		FIntPoint( 1, -1),
+		FIntPoint(-1,  1),
+		FIntPoint(-1, -1)
 	};
+	const TArrayView<const FIntPoint> Dirs(AllDirs, bCanMoveDiagonally ? 8 : 4);
 
 	bool bFoundDir = false;
 	FIntPoint BestDir (0,0);
