@@ -31,7 +31,7 @@ struct FHeroRuntimeData
 	TArray<FName> Wounds;
 
 	//reliquias equipadas (máx EgnisRun::MaxRelicsPerHero)
-	//son nombre , las reequias todavía no estan programadas
+	// Identificadores Rel_*; RelicComponent aplica sus definiciones al personaje desplegado.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Run State")
 	TArray<FName> EquippedRelics;
 };

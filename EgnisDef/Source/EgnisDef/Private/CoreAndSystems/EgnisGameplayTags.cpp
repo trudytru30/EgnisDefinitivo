@@ -2,6 +2,7 @@
 #include "CoreAndSystems/ColorType.h"
 
 UE_DEFINE_GAMEPLAY_TAG(TAG_Data_Damage, "Data.Damage");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Data_MovementBonus, "Data.MovementBonus");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Status_Burn, "Status.Burn");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Status_Weakened, "Status.Weakened");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Status_Exposed, "Status.Exposed");

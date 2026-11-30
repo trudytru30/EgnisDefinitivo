@@ -13,6 +13,7 @@ class UAudioManager;
 class UBaseCard;
 class UStaticMeshComponent;
 class UHeroDataAsset;
+class URelicComponent;
 
 UCLASS()
 class EGNISDEF_API AAlly : public ACharacterBase
@@ -50,6 +51,9 @@ public:
 	// exista en las unidades que realmente lo necesitan.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	UGridMovementComponent* MoveComp;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<URelicComponent> RelicComp;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	UStaticMeshComponent* ModelMesh;
