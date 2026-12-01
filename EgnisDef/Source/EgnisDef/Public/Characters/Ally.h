@@ -146,6 +146,7 @@ protected:
 	
 	
 	void OnSpeedChanged(const struct FOnAttributeChangeData& Data);
+	void OnRiverMovementRuleChanged(FGameplayTag Tag, int32 NewCount);
 	
 	UFUNCTION()
 	void OnStatusesChanged();

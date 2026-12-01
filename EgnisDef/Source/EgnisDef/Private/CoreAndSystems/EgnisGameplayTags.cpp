@@ -53,6 +53,8 @@ UE_DEFINE_GAMEPLAY_TAG(TAG_Rule_Cost_VitalDebt, "Rule.Cost.VitalDebt");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Rule_Cost_SecondWind, "Rule.Cost.SecondWind");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Rule_Targeting_Seeding, "Rule.Targeting.Seeding");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Rule_UI_HiddenHealth, "Rule.UI.HiddenHealth");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Rule_Movement_PassBasicObstacles, "Rule.Movement.PassBasicObstacles");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Rule_Movement_IgnoreRiverPenalty, "Rule.Movement.IgnoreRiverPenalty");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Immunity, "Immunity");
 
 namespace EgnisCults
