@@ -52,6 +52,13 @@ void UCard_HealEffect::Execute_Ally(ACharacterBase* Self, ACharacterBase* Ally)
 	UE_LOG(LogTemp, Log, TEXT("HealEffect: %s healed %s for %.1f HP"), *Self->GetName(), *Ally->GetName(), FinalAmount);
 }
 
+void UCard_HealEffect::Execute_Self(ACharacterBase* Source)
+{
+	Super::Execute_Self(Source);
+	// Curar a quien juega la carta reutiliza la misma logica que curar a un aliado
+	Execute_Ally(Source, Source);
+}
+
 float UCard_HealEffect::GetFinalAmount(const ACharacterBase* SelfChar) const
 {
 	if (PietyMultiplier > 0.f)

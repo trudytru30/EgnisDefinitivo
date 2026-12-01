@@ -29,6 +29,8 @@ public:
 	
 	virtual void Execute_Ally(ACharacterBase* Self, ACharacterBase* Ally) override;
 	
+	virtual void Execute_Self(ACharacterBase* Source) override;
+	
 	UFUNCTION(BlueprintPure, Category = "HealEffect")
 	float GetFinalAmount(const ACharacterBase* SelfChar) const;
 };
