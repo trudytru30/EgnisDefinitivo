@@ -114,6 +114,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rewards|Look")
 	FButtonStyle ContinueButtonStyle;
 
+	// Botón de Continuar hecho en Blueprint (WBP_ReturnToMap): se pone a pantalla completa por encima y se le pasan sus
+	// variables SceneManager y bPlayerWon. Al pulsarlo llama a ReturnToMap, que se queda la carta seleccionada.
+	// Vacío = se usa el botón Continuar de esta pantalla
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rewards|Look")
+	TSubclassOf<UUserWidget> ContinueButtonClass;
+
+	// Separación del botón de Continuar en Blueprint con el borde de abajo de la pantalla
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rewards|Look", meta = (ClampMin = "0"))
+	float ContinueBottomMargin = 60.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rewards|Texts")
 	FText VictoryTitle;
 
@@ -153,6 +163,9 @@ private:
 
 	UFUNCTION()
 	void HandleSelectionChanged(int32 SelectedIndex);
+
+	UFUNCTION()
+	void HandleCardResolved(UBaseCard* Card);
 
 	UFUNCTION()
 	void HandleContinueClicked();

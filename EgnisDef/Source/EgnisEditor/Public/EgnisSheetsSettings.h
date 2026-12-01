@@ -24,4 +24,23 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Clases")
 	TMap<FString, FName> HeroClassRowNames;
+
+	// Pestaña de enemigos publicada como CSV
+	UPROPERTY(Config, EditAnywhere, Category = "Enemigos")
+	FString EnemyStatsCSVUrl;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Enemigos")
+	TSoftObjectPtr<UDataTable> EnemyStatsTable;
+
+	// Título del bloque con los datos finales de cada enemigo
+	UPROPERTY(Config, EditAnywhere, Category = "Enemigos")
+	FString EnemyStatsBlockTitle = TEXT("DATA BASE");
+
+	// Cabecera de la columna con el nombre del enemigo dentro de ese bloque
+	UPROPERTY(Config, EditAnywhere, Category = "Enemigos")
+	FString EnemyNameHeader = TEXT("MULTIPLIER");
+
+	// Solo para los que no se llamen igual que su fila de la tabla (sin contar mayúsculas)
+	UPROPERTY(Config, EditAnywhere, Category = "Enemigos")
+	TMap<FString, FName> EnemyRowNames;
 };

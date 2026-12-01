@@ -274,6 +274,42 @@ void URewardScreenWidget::BuildTree()
 	CardsRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Cards"));
 	AddRow(CardsRow, 48.f);
 
+	if (UUserWidget* CustomContinue = ContinueButtonClass ? CreateWidget<UUserWidget>(this, ContinueButtonClass) : nullptr)
+	{
+		// Sus variables se ponen antes de añadirlo: las lee en Construct
+		const FCombatReward Reward = RewardManager ? RewardManager->GetLastReward() : FCombatReward();
+		for (TFieldIterator<FProperty> It(CustomContinue->GetClass()); It; ++It)
+		{
+			if (const FObjectPropertyBase* ObjectProperty = CastField<FObjectPropertyBase>(*It))
+			{
+				if (SceneManager && ObjectProperty->GetFName() == TEXT("SceneManager") && SceneManager->IsA(ObjectProperty->PropertyClass))
+				{
+					ObjectProperty->SetObjectPropertyValue_InContainer(CustomContinue, SceneManager);
+				}
+			}
+			else if (const FBoolProperty* BoolProperty = CastField<FBoolProperty>(*It))
+			{
+				if (BoolProperty->GetFName() == TEXT("bPlayerWon"))
+				{
+					BoolProperty->SetPropertyValue_InContainer(CustomContinue, !Reward.bIsValid || Reward.bVictory);
+				}
+			}
+		}
+
+		// Ocupa toda la pantalla, pero solo el botón recibe el ratón: así no tapa las cartas
+		CustomContinue->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+		if (CustomContinue->WidgetTree && CustomContinue->WidgetTree->RootWidget)
+		{
+			CustomContinue->WidgetTree->RootWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+		}
+
+		UOverlaySlot* ContinueSlot = Root->AddChildToOverlay(CustomContinue);
+		ContinueSlot->SetHorizontalAlignment(HAlign_Fill);
+		ContinueSlot->SetVerticalAlignment(VAlign_Fill);
+		ContinueSlot->SetPadding(FMargin(0.f, 0.f, 0.f, ContinueBottomMargin));
+		return;
+	}
+
 	ContinueButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ContinueButton"));
 	ContinueButton->SetStyle(ContinueButtonStyle);
 	ContinueButton->OnClicked.AddUniqueDynamic(this, &URewardScreenWidget::HandleContinueClicked);
@@ -288,6 +324,7 @@ void URewardScreenWidget::Setup(UBattleSceneManager* InSceneManager)
 	if (RewardManager)
 	{
 		RewardManager->OnSelectionChanged.RemoveDynamic(this, &URewardScreenWidget::HandleSelectionChanged);
+		RewardManager->OnCardResolved.RemoveDynamic(this, &URewardScreenWidget::HandleCardResolved);
 	}
 
 	SceneManager = InSceneManager;
@@ -295,6 +332,7 @@ void URewardScreenWidget::Setup(UBattleSceneManager* InSceneManager)
 	if (RewardManager)
 	{
 		RewardManager->OnSelectionChanged.AddUniqueDynamic(this, &URewardScreenWidget::HandleSelectionChanged);
+		RewardManager->OnCardResolved.AddUniqueDynamic(this, &URewardScreenWidget::HandleCardResolved);
 	}
 	Refresh();
 }
@@ -304,6 +342,7 @@ void URewardScreenWidget::NativeDestruct()
 	if (RewardManager)
 	{
 		RewardManager->OnSelectionChanged.RemoveDynamic(this, &URewardScreenWidget::HandleSelectionChanged);
+		RewardManager->OnCardResolved.RemoveDynamic(this, &URewardScreenWidget::HandleCardResolved);
 	}
 	Super::NativeDestruct();
 }
@@ -388,6 +427,15 @@ void URewardScreenWidget::HandleSelectionChanged(int32 SelectedIndex)
 	}
 }
 
+void URewardScreenWidget::HandleCardResolved(UBaseCard* Card)
+{
+	// La carta ya se ha dado (o ninguna): las cartas desaparecen
+	if (CardsRow)
+	{
+		RebuildCards();
+	}
+}
+
 void URewardScreenWidget::HandleContinueClicked()
 {
 	Continue();
@@ -402,7 +450,10 @@ void URewardScreenWidget::Continue()
 
 	if (SceneManager->ContinueFromRewards())
 	{
-		ContinueButton->SetIsEnabled(false);
+		if (ContinueButton)
+		{
+			ContinueButton->SetIsEnabled(false);
+		}
 		return;
 	}
 

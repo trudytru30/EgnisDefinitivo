@@ -12,8 +12,11 @@
 #include "GameplayTagContainer.h"
 #include "Map/MapProgressionSubsystem.h"
 #include "Progression/EgnisRewardSettings.h"
+#include "Progression/StartingLoadoutDataAsset.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisReward, Log, All);
+
+bool URewardManager::bNewRunRequested = false;
 
 FString FCombatReward::Describe() const
 {
@@ -36,29 +39,22 @@ UWorld* URewardManager::GetWorld() const
 void URewardManager::StartRunIfNone(UGameInstance* GameInstance)
 {
 	const UEgnisRewardSettings* Settings = GetDefault<UEgnisRewardSettings>();
-	URunProgressionSubsystem* Run = GameInstance ? GameInstance->GetSubsystem<URunProgressionSubsystem>() : nullptr;
-	if (!Settings->bStartRunOnMap || !Run || Run->IsRunActive())
+	const URunProgressionSubsystem* Run = GameInstance ? GameInstance->GetSubsystem<URunProgressionSubsystem>() : nullptr;
+	if (!Settings->bStartRunOnMap || !Run || (Run->IsRunActive() && !bNewRunRequested))
 	{
 		return;
 	}
+	bNewRunRequested = false;
 
-	TArray<UHeroDataAsset*> Heroes;
-	for (const TSoftObjectPtr<UHeroDataAsset>& Hero : Settings->StartingHeroes)
+	const UStartingLoadoutDataAsset* Loadout = Settings->StartingLoadout.LoadSynchronous();
+	if (!Loadout)
 	{
-		if (UHeroDataAsset* Loaded = Hero.LoadSynchronous())
-		{
-			Heroes.Add(Loaded);
-		}
-	}
-	if (Heroes.Num() == 0)
-	{
-		UE_LOG(LogEgnisReward, Warning, TEXT("[Reward] Start Run On Map esta activado pero Starting Heroes esta vacio: no se empieza la run."));
+		UE_LOG(LogEgnisReward, Warning, TEXT("[Reward] Start Run On Map esta activado pero no hay Starting Loadout: no se empieza la run."));
 		return;
 	}
 
-	// El mazo se llena en el primer combate con el Initial Deck del BP_BattleSceneManager
-	Run->StartNewRun(Heroes, TArray<UBaseCard*>());
-	UE_LOG(LogEgnisReward, Log, TEXT("[Reward] No habia run: empieza una con %d heroes."), Heroes.Num());
+	Loadout->StartNewRun(GameInstance);
+	UE_LOG(LogEgnisReward, Log, TEXT("[Reward] Run nueva con %s."), *Loadout->GetName());
 }
 
 void URewardManager::Initialize()

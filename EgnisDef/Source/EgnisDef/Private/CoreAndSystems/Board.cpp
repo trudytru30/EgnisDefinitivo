@@ -6,6 +6,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "CoreAndSystems/CombatLibrary.h"
 #include "Abilities/EgnisAbilityLibrary.h"
@@ -61,7 +62,7 @@ void ABoard::GenerateBoard()
 				const FTileTypeDefinition* Definition = TileSet->FindDefinition(Type);
 				if (Type != ETileType::Void && Definition && Definition->ActorOnTop)
 				{
-					SpawnActorOnTile(Coord, Definition->ActorOnTop);
+					SpawnActorOnTile(Coord, *Definition);
 				}
 			}
 		}
@@ -139,8 +140,9 @@ int32 ABoard::BuildFloor()
 	return TilesWithoutFloor;
 }
 
-void ABoard::SpawnActorOnTile(const FTileCoord& Tile, TSubclassOf<AActor> ActorClass)
+void ABoard::SpawnActorOnTile(const FTileCoord& Tile, const FTileTypeDefinition& Definition)
 {
+	const TSubclassOf<AActor> ActorClass = Definition.ActorOnTop;
 	if (IsTileOccupied(Tile))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[Board]: No se puede colocar %s en (%d, %d): la casilla ya está ocupada"),
@@ -148,7 +150,8 @@ void ABoard::SpawnActorOnTile(const FTileCoord& Tile, TSubclassOf<AActor> ActorC
 		return;
 	}
 
-	const FTransform SpawnTransform(FRotator::ZeroRotator, TileToWorldCenter(Tile));
+	const float Yaw = Definition.bRandomRotation ? 90.f * FMath::RandRange(0, 3) : 0.f;
+	const FTransform SpawnTransform(FRotator(0.f, Yaw, 0.f), TileToWorldCenter(Tile));
 	AActor* NewActor = GetWorld()->SpawnActorDeferred<AActor>(ActorClass, SpawnTransform, this, nullptr,
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!NewActor)
@@ -161,6 +164,21 @@ void ABoard::SpawnActorOnTile(const FTileCoord& Tile, TSubclassOf<AActor> ActorC
 		Obstacle->CurrentTile = Tile;
 	}
 	NewActor->FinishSpawning(SpawnTransform);
+
+	TArray<UStaticMesh*> Meshes;
+	for (UStaticMesh* Mesh : Definition.ActorOnTopMeshes)
+	{
+		if (Mesh)
+		{
+			Meshes.Add(Mesh);
+		}
+	}
+	UStaticMeshComponent* MeshComponent = Meshes.Num() > 0 ? NewActor->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+	if (MeshComponent)
+	{
+		MeshComponent->SetMobility(EComponentMobility::Movable);
+		MeshComponent->SetStaticMesh(Meshes[FMath::RandRange(0, Meshes.Num() - 1)]);
+	}
 
 	SpawnedTileActors.Add(NewActor);
 }

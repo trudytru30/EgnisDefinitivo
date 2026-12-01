@@ -643,4 +643,26 @@ void ImportAllFromFile()
 }
 }
 
+// Lo mismo que Import All From File pero con la ruta escrita (sirve también desde scripts)
+static FAutoConsoleCommand CmdBlockoutImportFile(
+	TEXT("Egnis.Blockout.ImportFile"),
+	TEXT("Egnis.Blockout.ImportFile <ruta del .json>: importa todos los niveles de un JSON de Egnis Blockout."),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
+	{
+		const FString FullPath = FPaths::ConvertRelativePathToFull(FString::Join(Args, TEXT(" ")).TrimQuotes());
+		FString Json;
+		if (!FFileHelper::LoadFileToString(Json, *FullPath))
+		{
+			UE_LOG(LogTemp, Error, TEXT("[Blockout] No se puede leer %s."), *FullPath);
+			return;
+		}
+		FString StoredPath = FullPath;
+		const FString ProjectDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+		if (StoredPath.StartsWith(ProjectDir))
+		{
+			FPaths::MakePathRelativeTo(StoredPath, *ProjectDir);
+		}
+		EgnisBlockout::ImportAll(Json, StoredPath);
+	}));
+
 #undef LOCTEXT_NAMESPACE

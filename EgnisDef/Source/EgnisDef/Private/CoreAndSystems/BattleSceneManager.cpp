@@ -271,7 +271,7 @@ void UBattleSceneManager::OnCombatEnded(bool bPlayerWon)
 	}
 
 	HideHUD();
-	if (!ShowRewardScreen())
+	if (!(bPlayerWon || bRewardScreenOnDefeat) || !ShowRewardScreen())
 	{
 		ShowRewardsUI(bPlayerWon);
 	}
@@ -308,6 +308,12 @@ bool UBattleSceneManager::ReturnToMap()
 	}
 
 	if (bLeavingCombat) return false;
+
+	// Con la pantalla de recompensas abierta, el botón de salir (Continue) se queda la carta seleccionada, o ninguna
+	if (RewardScreen && RewardManager)
+	{
+		RewardManager->ConfirmSelection();
+	}
 
 	UWorld* World = GetWorld();
 

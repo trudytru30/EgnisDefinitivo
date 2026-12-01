@@ -23,6 +23,7 @@
 #include "Environment/ObstacleBase.h"
 #include "Abilities/EgnisAbilityLibrary.h"
 #include "CoreAndSystems/EgnisGameplayTags.h"
+#include "Camera/CameraComponent.h"
 
 ABoardPlayerController::ABoardPlayerController()
 {
@@ -34,6 +35,17 @@ void ABoardPlayerController::PlayerTick(float DeltaTime)
     Super::PlayerTick(DeltaTime);
     if (IsLocalController()) UpdateHoveredInteractable();
     EnsureAllySelected();
+    UpdateTopDownBlend(DeltaTime);
+
+    if (!bIsInMenu && FSlateApplication::IsInitialized() && FSlateApplication::Get().GetPressedMouseButtons().Num() == 0
+        && !FSlateApplication::Get().IsDragDropping())
+    {
+        const TSharedPtr<SWidget> Focused = FSlateApplication::Get().GetKeyboardFocusedWidget();
+        if (Focused.IsValid() && Focused->GetType() == TEXT("SButton"))
+        {
+            FSlateApplication::Get().SetAllUserFocusToGameViewport();
+        }
+    }
 }
 
 void ABoardPlayerController::UpdateHoveredInteractable()
@@ -149,6 +161,15 @@ void ABoardPlayerController::SetupInputComponent()
     EnhancedInput->BindAction(ClickAction, ETriggerEvent::Started, this, &ABoardPlayerController::HandleLeftClick);
     EnhancedInput->BindAction(PauseAction, ETriggerEvent::Started, this, &ABoardPlayerController::HandleMenu);
 
+    if (EndTurnAction)
+    {
+        EnhancedInput->BindAction(EndTurnAction, ETriggerEvent::Started, this, &ABoardPlayerController::HandleEndTurnKey);
+    }
+    if (TopDownViewAction)
+    {
+        EnhancedInput->BindAction(TopDownViewAction, ETriggerEvent::Started, this, &ABoardPlayerController::HandleTopDownViewKey);
+    }
+
     if (RightClickAction)
     {
         EnhancedInput->BindAction(RightClickAction, ETriggerEvent::Started, this, &ABoardPlayerController::HandleRightClick);
@@ -194,6 +215,75 @@ void ABoardPlayerController::HandleInteract()
         HoveredInteractable->Interact();
     }
 }
+void ABoardPlayerController::HandleEndTurnKey()
+{
+    if (bIsInMenu) return;
+
+    AActor* Button = EndTurnButtonClass ? UGameplayStatics::GetActorOfClass(this, EndTurnButtonClass) : nullptr;
+    if (UInteractableComponent* Interactable = Button ? Button->FindComponentByClass<UInteractableComponent>() : nullptr)
+    {
+        Interactable->Interact();
+        return;
+    }
+    RequestEndTurn();
+}
+
+void ABoardPlayerController::HandleTopDownViewKey()
+{
+    if (bIsInMenu) return;
+    ToggleTopDownView(false);
+}
+
+void ABoardPlayerController::ToggleTopDownView(bool bInstant)
+{
+    UCameraComponent* Camera = GetPawn() ? GetPawn()->FindComponentByClass<UCameraComponent>() : nullptr;
+    if (!Camera)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[BoardPlayerController]: el pawn no tiene camara: no hay vista cenital"));
+        return;
+    }
+
+    if (TopDownAlpha <= 0.f)
+    {
+        TopDownCamera = Camera;
+        CameraRestTransform = Camera->GetRelativeTransform();
+        const FVector Location = Camera->GetComponentLocation();
+        const FVector Forward = Camera->GetForwardVector();
+        const AActor* BoardActor = UGameplayStatics::GetActorOfClass(this, ABoard::StaticClass());
+        const float GroundZ = BoardActor ? BoardActor->GetActorLocation().Z : 0.f;
+        TopDownFocus = FMath::Abs(Forward.Z) > KINDA_SMALL_NUMBER ? Location + Forward * ((GroundZ - Location.Z) / Forward.Z) : Location;
+        TopDownHeight = FMath::Max(FVector::Dist(Location, TopDownFocus), 500.f);
+    }
+    bTopDownView = !bTopDownView;
+    if (bInstant)
+    {
+        TopDownAlpha = bTopDownView ? 0.999f : 0.001f;
+    }
+    UpdateTopDownBlend(bInstant ? 1.f : 0.f);
+}
+
+void ABoardPlayerController::UpdateTopDownBlend(float DeltaTime)
+{
+    UCameraComponent* Camera = TopDownCamera.Get();
+    if (!Camera || (!bTopDownView && TopDownAlpha <= 0.f)) return;
+
+    const float Target = bTopDownView ? 1.f : 0.f;
+    TopDownAlpha = TopDownBlendSpeed > 0.f ? FMath::FInterpTo(TopDownAlpha, Target, DeltaTime, TopDownBlendSpeed) : Target;
+    if (FMath::IsNearlyEqual(TopDownAlpha, Target, 0.001f))
+    {
+        TopDownAlpha = Target;
+    }
+
+    Camera->SetRelativeTransform(CameraRestTransform);
+    if (TopDownAlpha <= 0.f) return;
+
+    const FTransform Rest = Camera->GetComponentTransform();
+    const FRotator Down(-90.f, Rest.Rotator().Yaw, 0.f);
+    const FVector Above = TopDownFocus + FVector::UpVector * TopDownHeight;
+    Camera->SetWorldLocationAndRotation(FMath::Lerp(Rest.GetLocation(), Above, TopDownAlpha),
+        FQuat::Slerp(Rest.GetRotation(), Down.Quaternion(), TopDownAlpha));
+}
+
 void ABoardPlayerController::HandleRightClick()
 {
     if (bIsInMenu) return;

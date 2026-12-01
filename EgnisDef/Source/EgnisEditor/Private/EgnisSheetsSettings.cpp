@@ -17,4 +17,7 @@ UEgnisSheetsSettings::UEgnisSheetsSettings()
 	HeroClassRowNames.Add(TEXT("APOTHECARY"), TEXT("Class_Apotecario"));
 	HeroClassRowNames.Add(TEXT("RUINICOLOUS"), TEXT("Class_Ruinicola"));
 	HeroClassRowNames.Add(TEXT("RELIQUARY"), TEXT("Class_Relicario"));
+
+	EnemyStatsCSVUrl = TEXT("https://docs.google.com/spreadsheets/d/e/2PACX-1vT6VsNIutM-IChd4VFVwYt--rk3nXs7LgaB-qqsSaD03n0gni68csJZXM6ueWCS_0oVeuCd3cYIgPYl/pub?gid=1583692787&single=true&output=csv");
+	EnemyStatsTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/DataAssets/Characters/Enemies/DT_EnemyStats.DT_EnemyStats")));
 }

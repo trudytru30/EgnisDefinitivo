@@ -125,10 +125,15 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Scene Manager")
 	TObjectPtr<URewardManager> RewardManager;
 
-	// Pantalla de recompensas que se abre sola al terminar el combate, al ganar y al perder. Si está puesta, el evento
-	// ShowRewardsUI no se llama (ni WBP_ReturnToMap ni WBP_DeathUI). Vacío = se llama a ShowRewardsUI como antes
+	// Pantalla de recompensas que se abre sola al ganar el combate. Si se abre, el evento ShowRewardsUI no se llama.
+	// Vacío = se llama a ShowRewardsUI como antes
 	UPROPERTY(EditDefaultsOnly, Category = "Rewards")
 	TSubclassOf<URewardScreenWidget> RewardScreenClass;
+
+	// Si está activado, la pantalla de recompensas también sale al perder. Si no, al perder se llama a ShowRewardsUI
+	// (el menú de muerte)
+	UPROPERTY(EditDefaultsOnly, Category = "Rewards")
+	bool bRewardScreenOnDefeat = false;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Rewards")
 	int32 RewardScreenZOrder = 50;

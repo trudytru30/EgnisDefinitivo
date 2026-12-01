@@ -80,6 +80,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="Battle|Turn")
     void RequestEndTurn();
 
+    UFUNCTION(BlueprintCallable, Category="Camera")
+    void ToggleTopDownView(bool bInstant = false);
+
     UFUNCTION(BlueprintCallable, Category="UI")
     void CloseMenu();
 
@@ -175,6 +178,18 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category="Input|Ally Selection")
     TObjectPtr<UInputAction> NextAllyAction;
 
+    UPROPERTY(EditDefaultsOnly, Category="Input|End Turn", meta=(ToolTip="Tecla de pasar turno (IA_EndTurn)"))
+    TObjectPtr<UInputAction> EndTurnAction;
+
+    UPROPERTY(EditDefaultsOnly, Category="Input|End Turn", meta=(ToolTip="Boton fisico de pasar turno del tablero. La tecla lo pulsa como un clic (animacion incluida). Si no hay ninguno en el nivel, pasa el turno directamente"))
+    TSubclassOf<AActor> EndTurnButtonClass;
+
+    UPROPERTY(EditDefaultsOnly, Category="Input|Camera", meta=(ToolTip="Tecla de la vista cenital (IA_TopDownView): la primera pulsacion pone la camara mirando recto hacia abajo sobre el punto del tablero que estaba mirando y la segunda la devuelve"))
+    TObjectPtr<UInputAction> TopDownViewAction;
+
+    UPROPERTY(EditDefaultsOnly, Category="Input|Camera", meta=(ClampMin="0", ToolTip="Velocidad del cambio de vista. 0 = instantaneo"))
+    float TopDownBlendSpeed = 10.f;
+
     // Actualiza el marcado del Blueprint sin ejecutar su trace de clic bajo el cursor.
     UFUNCTION(BlueprintImplementableEvent, Category="Selection")
     void BP_OnKeyboardAllySelected(ACharacterBase* Ally);
@@ -210,6 +225,13 @@ private:
     TObjectPtr<UDeployManager> DPM = nullptr;
 
     bool bIsInMenu = false;
+
+    bool bTopDownView = false;
+    float TopDownAlpha = 0.f;
+    float TopDownHeight = 0.f;
+    FVector TopDownFocus = FVector::ZeroVector;
+    FTransform CameraRestTransform;
+    TWeakObjectPtr<class UCameraComponent> TopDownCamera;
     bool bCombatSelectionStarted = false;
 
     UPROPERTY()
@@ -239,6 +261,9 @@ private:
     void HandleLeftClick();
     void HandleRightClick();
     void HandleInteract();
+    void HandleEndTurnKey();
+    void HandleTopDownViewKey();
+    void UpdateTopDownBlend(float DeltaTime);
     bool TraceUnderCursor(ECollisionChannel Channel, FHitResult& OutHit ) const;
 
     // --- NUEVAS FUNCIONES DE REFACTORIZACIÓN ---

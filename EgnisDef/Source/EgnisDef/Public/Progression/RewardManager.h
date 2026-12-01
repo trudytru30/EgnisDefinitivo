@@ -76,9 +76,13 @@ public:
 	virtual UWorld* GetWorld() const override;
 	virtual void BeginDestroy() override;
 
-	// Si no hay ninguna run empezada, empieza una con Starting Heroes (Project Settings > Egnis > Recompensas > Run).
+	// Si no hay ninguna run empezada, empieza una con Starting Loadout (Project Settings > Egnis > Recompensas > Run).
 	// La llama el mapa al abrirse, así al jugar desde el mapa la carta elegida se queda en el mazo de la run
 	static void StartRunIfNone(UGameInstance* GameInstance);
+
+	// La llama URunStartWorldSubsystem al cargar el menú principal: la siguiente vez que se entre en el mapa
+	// empieza una run nueva aunque haya una a medias
+	static void RequestNewRun() { bNewRunRequested = true; }
 
 	// Lo llama el BattleSceneManager al crearlo: empieza a escuchar el temporizador para el extra por tiempo
 	void Initialize();
@@ -156,6 +160,8 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UBaseCard>> CardChoices;
+
+	static bool bNewRunRequested;
 
 	int32 SelectedIndex = INDEX_NONE;
 	bool bTimerReported = false;

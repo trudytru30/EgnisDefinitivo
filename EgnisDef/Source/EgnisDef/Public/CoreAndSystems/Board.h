@@ -67,6 +67,7 @@ struct FFireTile
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnFireTilesChanged);
 
 class ULevelDataAsset;
+struct FTileTypeDefinition;
 class UTileSetDataAsset;
 class UInstancedStaticMeshComponent;
 struct FEnemySpawnInfo;
@@ -205,7 +206,7 @@ private:
 	void ApplyPendingCombatLevel();
 	void SyncSizeFromLevelData();
 	void ClearGeneratedBoard();
-	void SpawnActorOnTile(const FTileCoord& Tile, TSubclassOf<AActor> ActorClass);
+	void SpawnActorOnTile(const FTileCoord& Tile, const FTileTypeDefinition& Definition);
 	void SpawnEnemy(const FEnemySpawnInfo& EnemyInfo);
 	
 	int32 BuildFloor();

@@ -7,7 +7,7 @@
 #include "EgnisRewardSettings.generated.h"
 
 class UBaseCard;
-class UHeroDataAsset;
+class UStartingLoadoutDataAsset;
 
 //Que pasa con el nodo del mapa al perder el combate
 UENUM(BlueprintType)
@@ -177,9 +177,12 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Cartas", meta = (ToolTip = "Ofrece una carta de cada color: una de cada culto de Project Settings > Egnis > Cartas (Cult Colors) y una comun. Si esta activado no se usan Num Card Choices ni Card Pool"))
 	bool bOneCardPerColor = true;
 
-	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Run", meta = (ToolTip = "Si se entra en el mapa sin ninguna run empezada, empieza una con Starting Heroes. El mazo se llena en el primer combate con el Initial Deck del BP_BattleSceneManager"))
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Run", meta = (ToolTip = "Equipo inicial (personajes y cartas) con el que empieza una run nueva"))
+	TSoftObjectPtr<UStartingLoadoutDataAsset> StartingLoadout;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Run", meta = (ToolTip = "Si se entra en el mapa sin ninguna run empezada, empieza una con Starting Loadout. Si su mazo esta vacio, se llena en el primer combate con el Initial Deck del BP_BattleSceneManager"))
 	bool bStartRunOnMap = true;
 
-	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Run", meta = (ToolTip = "Heroes con los que empieza la run que se crea al entrar en el mapa", EditCondition = "bStartRunOnMap"))
-	TArray<TSoftObjectPtr<UHeroDataAsset>> StartingHeroes;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Run", meta = (AllowedClasses = "/Script/Engine.World", ToolTip = "Menu principal. Al pasar por el, la siguiente entrada al mapa empieza una run nueva con Starting Loadout aunque hubiera una a medias"))
+	TSoftObjectPtr<UWorld> MainMenuLevel;
 };

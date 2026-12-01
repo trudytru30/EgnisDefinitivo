@@ -32,6 +32,16 @@ struct FTileTypeDefinition
 	// ocupa la casilla y no se puede pasar; si es otra cosa (p. ej. partículas de niebla), es solo decorado
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	TSubclassOf<AActor> ActorOnTop;
+
+	// Opcional: modelos entre los que se elige uno al azar en cada casilla, para que no salga siempre el mismo.
+	// Sustituye al modelo del primer Static Mesh del Actor On Top (se queda con su escala y su posición).
+	// Vacío = el modelo que tenga el Blueprint
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
+	TArray<TObjectPtr<UStaticMesh>> ActorOnTopMeshes;
+
+	// Gira lo de encima al azar (0, 90, 180 o 270 grados) en cada casilla
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
+	bool bRandomRotation = false;
 };
 
 // Catálogo de casillas: qué cubo y qué actor lleva cada tipo. El Level Data Asset dice qué tipo hay en cada
