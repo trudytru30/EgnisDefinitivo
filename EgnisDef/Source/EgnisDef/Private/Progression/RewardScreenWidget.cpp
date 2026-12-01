@@ -180,6 +180,11 @@ FReply URewardCardSlot::NativeOnMouseButtonDown(const FGeometry& InGeometry, con
 		Screen->HandleCardClicked(Index);
 		return FReply::Handled();
 	}
+	if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton && Screen)
+	{
+		Screen->InspectCard(Card);
+		return FReply::Handled();
+	}
 	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 }
 
@@ -219,14 +224,14 @@ URewardScreenWidget::URewardScreenWidget(const FObjectInitializer& ObjectInitial
 		.SetNormalPadding(FMargin(40.f, 12.f))
 		.SetPressedPadding(FMargin(40.f, 13.f, 40.f, 11.f));
 
-	VictoryTitle = LOCTEXT("Victory", "Victoria");
-	DefeatTitle = LOCTEXT("Defeat", "Derrota");
-	BonesFormat = LOCTEXT("Bones", "+{0} huesos");
-	ChooseCardText = LOCTEXT("ChooseCard", "Elige una carta para tu mazo (o ninguna)");
-	FlamesFormat = LOCTEXT("Flames", "Llamas: {0} / {1}");
-	RunOverText = LOCTEXT("RunOver", "Se ha apagado la última llama: la run ha terminado");
-	ContinueText = LOCTEXT("Continue", "Continuar");
-	CannotLeaveText = LOCTEXT("CannotLeave", "No se puede volver al mapa: este combate no se ha abierto desde el mapa");
+	VictoryTitle = LOCTEXT("Victory", "Victory");
+	DefeatTitle = LOCTEXT("Defeat", "Defeat");
+	BonesFormat = LOCTEXT("Bones", "+{0} bones");
+	ChooseCardText = LOCTEXT("ChooseCard", "Choose a card for your deck (or none)");
+	FlamesFormat = LOCTEXT("Flames", "Flames: {0} / {1}");
+	RunOverText = LOCTEXT("RunOver", "The last flame has gone out: the run is over");
+	ContinueText = LOCTEXT("Continue", "Continue");
+	CannotLeaveText = LOCTEXT("CannotLeave", "Can't return to the map: this combat wasn't started from the map");
 }
 
 TSharedRef<SWidget> URewardScreenWidget::RebuildWidget()
@@ -413,6 +418,55 @@ void URewardScreenWidget::HandleCardClicked(int32 Index)
 	if (RewardManager)
 	{
 		RewardManager->ToggleCardSelection(Index);
+	}
+}
+
+void URewardScreenWidget::InspectCard(UBaseCard* Card)
+{
+	if (!Card || !InspectorWidgetClass)
+	{
+		return;
+	}
+
+	UFunction* Inspect = InspectorWidgetClass->FindFunctionByName(TEXT("Inspect"));
+	const FObjectPropertyBase* CardParam = nullptr;
+	if (Inspect)
+	{
+		for (TFieldIterator<FProperty> It(Inspect); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)
+		{
+			const FObjectPropertyBase* ObjectParam = CastField<FObjectPropertyBase>(*It);
+			if (ObjectParam && Card->IsA(ObjectParam->PropertyClass))
+			{
+				CardParam = ObjectParam;
+				break;
+			}
+		}
+	}
+	if (!CardParam)
+	{
+		UE_LOG(LogEgnisRewardScreen, Warning, TEXT("[RewardScreen] %s no tiene un evento Inspect(BaseCard): no se puede inspeccionar la carta."),
+			*InspectorWidgetClass->GetName());
+		return;
+	}
+
+	UUserWidget* Inspector = CreateWidget<UUserWidget>(GetOwningPlayer(), InspectorWidgetClass);
+	if (!Inspector)
+	{
+		return;
+	}
+	Inspector->AddToViewport(InspectorZOrder);
+
+	uint8* Params = static_cast<uint8*>(FMemory_Alloca(Inspect->ParmsSize));
+	FMemory::Memzero(Params, Inspect->ParmsSize);
+	for (TFieldIterator<FProperty> It(Inspect); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)
+	{
+		It->InitializeValue_InContainer(Params);
+	}
+	CardParam->SetObjectPropertyValue_InContainer(Params, Card);
+	Inspector->ProcessEvent(Inspect, Params);
+	for (TFieldIterator<FProperty> It(Inspect); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)
+	{
+		It->DestroyValue_InContainer(Params);
 	}
 }
 

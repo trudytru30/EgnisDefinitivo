@@ -45,7 +45,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Abilities|Combat")
 	static void DealDamage(ACharacterBase* Source, ACharacterBase* Target, TSubclassOf<UGameplayEffect> DamageEffect, float Amount);
 
-	UFUNCTION(BlueprintCallable, Category = "Abilities|Combat")
+	UFUNCTION(BlueprintCallable, Category = "Abilities|Combat", meta = (ToolTip = "Da escudo a Target durante un turno: caduca al empezar el siguiente turno de Target"))
 	static void GrantShield(ACharacterBase* Source, ACharacterBase* Target, TSubclassOf<UGameplayEffect> ShieldEffect, float Amount);
 
 	UFUNCTION(BlueprintCallable, Category = "Abilities|Combat")

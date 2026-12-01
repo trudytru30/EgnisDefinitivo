@@ -1,4 +1,6 @@
 #include "Characters/CharacterBase.h"
+#include "Characters/Enemy.h"
+#include "Characters/EnemyCombatLibrary.h"
 #include "Components/StatusEffectComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -19,6 +21,10 @@ namespace
 			It->StatusComp->ApplyStatus(EStatusType::Status_Burn, 3);
 			It->StatusComp->ApplyStatus(EStatusType::Status_Weakened, 2);
 			It->StatusComp->ApplyStatus(EStatusType::Status_Bleed, 1);
+			if (AEnemy* Enemy = Cast<AEnemy>(*It))
+			{
+				UEnemyCombatLibrary::EnemyShield(Enemy, Enemy);
+			}
 			++Count;
 		}
 		UE_LOG(LogTemp, Log, TEXT("[StatusIcons] estados de prueba en %d personajes."), Count);
@@ -27,7 +33,7 @@ namespace
 
 FAutoConsoleCommandWithWorldAndArgs CmdStatusIconsTest(
 	TEXT("Egnis.StatusIcons.Test"),
-	TEXT("Egnis.StatusIcons.Test [segundos=0]: tras esos segundos aplica Quemadura 3, Debilidad 2 y Sangrado 1 a todos los personajes para ver sus iconos."),
+	TEXT("Egnis.StatusIcons.Test [segundos=0]: tras esos segundos aplica Quemadura 3, Debilidad 2, Sangrado 1 a todos los personajes, y escudo a los enemigos, para ver sus iconos."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		if (!World)

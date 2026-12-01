@@ -106,7 +106,7 @@ void UStatusIconsSubsystem::AttachToEnemy(AEnemy* Enemy)
 	Icons->SetWidgetClass(UStatusIconsWidget::StaticClass());
 
 	const float Width = Settings->EnemyMaxWidth;
-	const float Height = Settings->EnemyIconSize * 2.f + 4.f;
+	const float Height = FMath::Max(Settings->EnemyIconSize, Settings->bShowEnemyShield ? Settings->EnemyShieldSize : 0.f) * 2.f + 4.f;
 	Icons->SetDrawSize(FVector2D(Width, Height));
 
 	if (HealthBar)
@@ -140,6 +140,10 @@ void UStatusIconsSubsystem::AttachToEnemy(AEnemy* Enemy)
 		Widget->bAlignBottom = true;
 		Widget->bInteractive = false;
 		Widget->SetStyle(Settings->EnemyIconSize, Settings->EnemyFontSize, Width);
+		if (Settings->bShowEnemyShield)
+		{
+			Widget->SetShieldStyle(Settings->EnemyShieldSize, Settings->EnemyShieldFontSize);
+		}
 		Widget->SetCharacter(Enemy);
 	}
 	else

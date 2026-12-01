@@ -114,6 +114,10 @@ void UEgnisAbilityLibrary::GrantShield(ACharacterBase* Source, ACharacterBase* T
 	{
 		Spec.Data->SetSetByCallerMagnitude(TAG_Data_Damage, Amount);
 		ASC->ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
+		if (Target->StatusComp)
+		{
+			Target->StatusComp->AddTimedShield(Amount, 1);
+		}
 	}
 }
 

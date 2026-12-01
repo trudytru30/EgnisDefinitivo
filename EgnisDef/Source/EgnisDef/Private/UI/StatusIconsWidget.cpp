@@ -83,6 +83,14 @@ void UStatusIconsWidget::SetStyle(float InIconSize, int32 InFontSize, float InMa
 	Refresh();
 }
 
+void UStatusIconsWidget::SetShieldStyle(float InShieldSize, int32 InShieldFontSize)
+{
+	ShieldSize = InShieldSize;
+	ShieldFontSize = InShieldFontSize;
+	Signature.Reset();
+	Refresh();
+}
+
 TSharedRef<SWidget> UStatusIconsWidget::RebuildWidget()
 {
 	if (WidgetTree && !WidgetTree->RootWidget)
@@ -143,15 +151,20 @@ void UStatusIconsWidget::Refresh()
 	}
 
 	TArray<FActiveStatus> Statuses;
+	int32 Shield = 0;
 	if (ACharacterBase* Target = ResolveCharacter())
 	{
 		if (const UStatusEffectComponent* StatusComp = Target->FindComponentByClass<UStatusEffectComponent>())
 		{
 			Statuses = StatusComp->GetActiveStatuses();
 		}
+		if (ShieldSize > 0.f)
+		{
+			Shield = FMath::RoundToInt(Target->GetCurrentShield());
+		}
 	}
 
-	FString NewSignature;
+	FString NewSignature = Shield > 0 ? FString::Printf(TEXT("S%d;"), Shield) : FString();
 	for (const FActiveStatus& Status : Statuses)
 	{
 		NewSignature += FString::Printf(TEXT("%d:%d:%d;"), static_cast<int32>(Status.Type), Status.TurnsLeft, Status.Stacks);
@@ -161,13 +174,77 @@ void UStatusIconsWidget::Refresh()
 		return;
 	}
 	Signature = NewSignature.IsEmpty() ? TEXT("-") : NewSignature;
-	Rebuild(Statuses);
+	Rebuild(Statuses, Shield);
 }
 
-void UStatusIconsWidget::Rebuild(const TArray<FActiveStatus>& Statuses)
+UWidget* UStatusIconsWidget::MakeShieldEntry(int32 Shield)
+{
+	const UEgnisStatusIconSettings* Settings = GetDefault<UEgnisStatusIconSettings>();
+
+	USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	Box->SetWidthOverride(ShieldSize);
+	Box->SetHeightOverride(ShieldSize);
+	Box->SetVisibility(bInteractive ? ESlateVisibility::Visible : ESlateVisibility::HitTestInvisible);
+	Box->SetToolTipText(FText::Format(LOCTEXT("ShieldTooltip", "Shield: {0}"), FText::AsNumber(Shield)));
+
+	UOverlay* Layers = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
+	Box->SetContent(Layers);
+
+	const FBox2d Crop(Settings->ShieldCropMin, Settings->ShieldCropMax);
+	auto AddImage = [this, Layers, Crop](const TSoftObjectPtr<UTexture2D>& Texture, const FLinearColor& Color)
+	{
+		if (UTexture2D* Loaded = Texture.LoadSynchronous())
+		{
+			// Son texturas del grupo World: asi no se quedan en un mip pequeño dentro de la UI
+			Loaded->SetForceMipLevelsToBeResident(600.f);
+			UImage* Image = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+			FSlateBrush Brush;
+			Brush.SetResourceObject(Loaded);
+			Brush.ImageSize = FVector2D(ShieldSize, ShieldSize);
+			Brush.SetUVRegion(Crop);
+			Image->SetBrush(Brush);
+			Image->SetColorAndOpacity(Color);
+			if (UOverlaySlot* ImageSlot = Layers->AddChildToOverlay(Image))
+			{
+				ImageSlot->SetHorizontalAlignment(HAlign_Fill);
+				ImageSlot->SetVerticalAlignment(VAlign_Fill);
+			}
+		}
+	};
+	AddImage(Settings->ShieldBackground, Settings->ShieldBackgroundColor);
+	AddImage(Settings->ShieldFrame, Settings->ShieldFrameColor);
+
+	FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", ShieldFontSize);
+	if (UObject* FontObject = Settings->ShieldFont.LoadSynchronous())
+	{
+		Font = FSlateFontInfo(FontObject, ShieldFontSize);
+	}
+	Font.OutlineSettings.OutlineSize = FMath::Max(1, ShieldFontSize / 8);
+	Font.OutlineSettings.OutlineColor = Settings->ShieldTextOutlineColor;
+
+	UTextBlock* Number = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+	Number->SetText(FText::AsNumber(Shield));
+	Number->SetFont(Font);
+	Number->SetColorAndOpacity(FSlateColor(Settings->ShieldTextColor));
+	if (UOverlaySlot* NumberSlot = Layers->AddChildToOverlay(Number))
+	{
+		NumberSlot->SetHorizontalAlignment(HAlign_Center);
+		NumberSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	return Box;
+}
+
+void UStatusIconsWidget::Rebuild(const TArray<FActiveStatus>& Statuses, int32 Shield)
 {
 	Row->ClearChildren();
-	SetVisibility(Statuses.Num() == 0 ? ESlateVisibility::Collapsed : (bInteractive ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::HitTestInvisible));
+	if (Shield > 0)
+	{
+		if (UWrapBoxSlot* ShieldSlot = Row->AddChildToWrapBox(MakeShieldEntry(Shield)))
+		{
+			ShieldSlot->SetVerticalAlignment(VAlign_Center);
+		}
+	}
+	SetVisibility(Statuses.Num() == 0 && Shield <= 0 ? ESlateVisibility::Collapsed : (bInteractive ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::HitTestInvisible));
 
 	const UEgnisCardDisplaySettings* Display = GetDefault<UEgnisCardDisplaySettings>();
 	const UEgnisStatusIconSettings* Settings = GetDefault<UEgnisStatusIconSettings>();

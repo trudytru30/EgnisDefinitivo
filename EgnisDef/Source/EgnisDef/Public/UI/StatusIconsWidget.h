@@ -29,6 +29,9 @@ public:
 	// Si los iconos reciben el ratón (para ver su explicación al pasar por encima)
 	bool bInteractive = true;
 
+	// Escudito con el número delante de los estados (0 = no se muestra)
+	void SetShieldStyle(float InShieldSize, int32 InShieldFontSize);
+
 	UFUNCTION(BlueprintCallable, Category = "Status Icons")
 	void Refresh();
 
@@ -39,7 +42,8 @@ protected:
 
 private:
 	ACharacterBase* ResolveCharacter() const;
-	void Rebuild(const TArray<struct FActiveStatus>& Statuses);
+	void Rebuild(const TArray<struct FActiveStatus>& Statuses, int32 Shield);
+	UWidget* MakeShieldEntry(int32 Shield);
 
 	TWeakObjectPtr<ACharacterBase> Character;
 	TWeakObjectPtr<UUserWidget> SourceWidget;
@@ -48,6 +52,8 @@ private:
 	float IconSize = 26.f;
 	int32 FontSize = 14;
 	float MaxWidth = 180.f;
+	float ShieldSize = 0.f;
+	int32 ShieldFontSize = 16;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWrapBox> Row;

@@ -71,6 +71,7 @@ public:
 	void Continue();
 
 	void HandleCardClicked(int32 Index);
+	void InspectCard(UBaseCard* Card);
 
 	// Widget de carta (el mismo que el inspector). Tiene que tener una función SetCard(BaseCard)
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rewards|Cards")
@@ -123,6 +124,15 @@ public:
 	// Separación del botón de Continuar en Blueprint con el borde de abajo de la pantalla
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rewards|Look", meta = (ClampMin = "0"))
 	float ContinueBottomMargin = 60.f;
+
+	// Inspector de cartas (WBP_CardInspector): clic derecho en una carta lo abre por encima con esa carta.
+	// Tiene que tener un evento Inspect(BaseCard). Vacío = el clic derecho no hace nada
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rewards|Cards")
+	TSubclassOf<UUserWidget> InspectorWidgetClass;
+
+	// Orden del inspector en pantalla, por encima de la pantalla de recompensas
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rewards|Cards")
+	int32 InspectorZOrder = 200;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rewards|Texts")
 	FText VictoryTitle;

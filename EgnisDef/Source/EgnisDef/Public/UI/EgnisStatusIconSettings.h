@@ -4,6 +4,7 @@
 #include "Engine/DeveloperSettings.h"
 #include "EgnisStatusIconSettings.generated.h"
 
+class UTexture2D;
 class UUserWidget;
 
 // Iconos de los estados alterados encima de los enemigos y debajo de los recuadros de héroe del HUD.
@@ -74,4 +75,42 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Estilo")
 	FLinearColor TurnsColor = FLinearColor::White;
+
+	// Escudito con el número delante de los iconos de los enemigos (como el de los recuadros de héroe)
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo")
+	bool bShowEnemyShield = true;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo", meta = (ClampMin = "8"))
+	float EnemyShieldSize = 40.f;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo", meta = (ClampMin = "6"))
+	int32 EnemyShieldFontSize = 16;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo")
+	TSoftObjectPtr<UTexture2D> ShieldBackground;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo")
+	FLinearColor ShieldBackgroundColor = FLinearColor(0.3125f, 0.597859f, 1.f, 0.73913f);
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo")
+	TSoftObjectPtr<UTexture2D> ShieldFrame;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo")
+	FLinearColor ShieldFrameColor = FLinearColor(0.701258f, 0.909472f, 1.f, 1.f);
+
+	// Parte de las texturas del escudo que se dibuja (0-1): el dibujo solo ocupa el centro de la imagen
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo")
+	FVector2D ShieldCropMin = FVector2D(0.36f, 0.29f);
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo")
+	FVector2D ShieldCropMax = FVector2D(0.655f, 0.59f);
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo")
+	TSoftObjectPtr<UObject> ShieldFont;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo")
+	FLinearColor ShieldTextColor = FLinearColor::Black;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Escudo")
+	FLinearColor ShieldTextOutlineColor = FLinearColor(0.596048f, 1.f, 0.988792f, 1.f);
 };
