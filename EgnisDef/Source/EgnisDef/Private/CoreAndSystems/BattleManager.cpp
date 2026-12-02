@@ -17,6 +17,8 @@
 #include "Engine/World.h"
 #include "CoreAndSystems/GeyserSubsystem.h"
 #include "CoreAndSystems/PlatformTileSubsystem.h"
+#include "Characters/DaewaBoss.h"
+#include "Characters/GholMiniboss.h"
 
 class AAlly;
 
@@ -168,19 +170,25 @@ void UBattleManager::StartBattle()
 	
 	// Referencia para la salud del equipo (musica): vida maxima de los aliados al empezar
 	InitialTeamMaxHealth = 0.0f;
+	InitialEnemyMaxHealth = 0.0f;
 	for (ACharacterBase* Character : CharactersOnField)
 	{
 		if (Character && Character->GetTeam() == 0)
 		{
 			InitialTeamMaxHealth += Character->GetMaxHealth();
 		}
+		else if (Character)
+		{
+			InitialEnemyMaxHealth += Character->GetMaxHealth();
+		}
 	}
 
 	if (UAudioManager* AM = GetWorld()->GetGameInstance()->GetSubsystem<UAudioManager>())
 	{
 		AM->PlayTrigger(EEgnisAudioTrigger::CombatStart);
-		AM->SetTeamHealthRatio(GetTeamHealthRatio());
+		AM->SetTimeRemainingRatio(1.0f);
 	}
+	SendCombatMusicState();
 
 	if (UCombatTimerSubsystem* Timer = GetCombatTimer())
 	{
@@ -521,8 +529,7 @@ void UBattleManager::UpdateUnitsAlive()
 	}
 	UE_LOG(LogTemp, Log, TEXT("[BattleManager]: Allies alive: %d, Enemies alive: %d"), AlliesAlive, EnemiesAlive);
 	
-	if (UAudioManager* AM = GetWorld()->GetGameInstance()->GetSubsystem<UAudioManager>()) 
-		AM->SetTeamHealthRatio(GetTeamHealthRatio());
+	SendCombatMusicState();
 
 	if (AlliesAlive == 0)
 		EndBattle(false);
@@ -539,6 +546,12 @@ UCombatTimerSubsystem* UBattleManager::GetCombatTimer() const
 
 void UBattleManager::HandleCombatTimeRemaining(float TimeRemaining, float TotalTime)
 {
+	if (!bBattleIsOver && TotalTime > 0.f)
+	{
+		if (UAudioManager* AM = GetWorld()->GetGameInstance()->GetSubsystem<UAudioManager>())
+			AM->SetTimeRemainingRatio(TimeRemaining / TotalTime);
+	}
+	
 	if (TimeRemaining <= 0.f && !bBattleIsOver)
 	{
 		EndBattle(false);
@@ -700,6 +713,65 @@ float UBattleManager::GetTeamHealthRatio() const
 	}
 
 	return FMath::Clamp(CurrentHealth / InitialTeamMaxHealth, 0.0f, 1.0f);
+}
+
+float UBattleManager::GetEnemyHealthRatio() const
+{
+	if (InitialEnemyMaxHealth <= 0.0f)
+	{
+		return 1.0f;
+	}
+
+	float CurrentHealth = 0.0f;
+	for (ACharacterBase* Character : CharactersOnField)
+	{
+		if (IsValid(Character) && Character->GetTeam() != 0)
+		{
+			CurrentHealth += FMath::Max(0.0f, Character->GetCurrentHealth());
+		}
+	}
+	return FMath::Clamp(CurrentHealth / InitialEnemyMaxHealth, 0.0f, 1.0f);
+}
+
+void UBattleManager::SendCombatMusicState()
+{
+	UAudioManager* AM = GetWorld()->GetGameInstance()->GetSubsystem<UAudioManager>();
+	if (!AM)
+	{
+		return;
+	}
+
+	int32 AllyCount = 0;
+	int32 EnemyCount = 0;
+	bool bBossAlive = false;
+	for (ACharacterBase* Character : CharactersOnField)
+	{
+		if (!IsValid(Character))
+		{
+			continue;
+		}
+		if (Character->GetTeam() == 0)
+		{
+			const AAlly* Ally = Cast<AAlly>(Character);
+			if (!Ally || Ally->CountsForVictory())
+			{
+				AllyCount++;
+			}
+		}
+		else
+		{
+			EnemyCount++;
+			if (Cast<ADaewaBoss>(Character) || Cast<AGholMiniboss>(Character))
+			{
+				bBossAlive = true;
+			}
+		}
+	}
+
+	AM->SetTeamHealthRatio(GetTeamHealthRatio());
+	AM->SetEnemyHealthRatio(GetEnemyHealthRatio());
+	AM->SetUnitsAlive(AllyCount, EnemyCount);
+	AM->SetBossActive(bBossAlive);
 }
 
 // ===== Getters =====

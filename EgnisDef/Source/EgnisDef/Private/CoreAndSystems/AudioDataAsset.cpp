@@ -70,4 +70,17 @@ void UAudioDataAsset::FillMissingTriggers()
 			}
 		}
 	}
+	
+	// Una fila por cada tipo de nodo del mapa
+	if (const UEnum* NodeEnum = StaticEnum<EMapNodeType>())
+	{
+		for (int32 i = 0; i < NodeEnum->NumEnums() - 1; ++i)
+		{
+			const EMapNodeType NodeType = static_cast<EMapNodeType>(NodeEnum->GetValueByIndex(i));
+			if (!NodeTypeEvents.Contains(NodeType))
+			{
+				NodeTypeEvents.Add(NodeType, nullptr);
+			}
+		}
+	}
 }

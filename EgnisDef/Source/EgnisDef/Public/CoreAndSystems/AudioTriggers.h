@@ -39,7 +39,7 @@ enum class EEgnisAudioTrigger : uint8
 	CardMove UMETA(DisplayName = "Carta - Movimiento"),
 	/** Efecto de empujar/atraer: suena cuando el objetivo termina de desplazarse. */
 	CardPushPull UMETA(DisplayName = "Carta - Empujar / Atraer"),
-	/** Efecto de empujar/atraer: suena cuando el objetivo termina de desplazarse. */
+	/** Efecto de tiempo: suena cuando una carta añade tiempo al contador. */
 	CardTimeEffect UMETA(DisplayName = "Carta - Modificar temporizador"),
 	/** Intenta jugar una carta sin energia suficiente. */
 	NotEnoughEnergy UMETA(DisplayName = "Carta - Energia insuficiente"),
@@ -58,6 +58,11 @@ enum class EEgnisAudioTrigger : uint8
 	CombatDefeat UMETA(DisplayName = "Combate - Derrota"),
 	/** El jugador pulsa fin de turno y se acepta. */
 	EndTurnPressed UMETA(DisplayName = "Combate - Fin de turno (boton)"),
+	/** El tiempo del combate baja del umbral Low Time Ratio (una vez; vuelve a sonar si el tiempo extra lo sube por encima). */
+	TimeLow UMETA(DisplayName = "Combate - Poco tiempo"),
+	
+	/** Una invocacion entra en el tablero. */
+	SummonCreated UMETA(DisplayName = "Invocacion - Aparece"),
 	
 	/** Un enemigo ataca a un aliado en su turno. */
 	EnemyAttack UMETA(DisplayName = "Enemigo - Ataque"),
@@ -69,6 +74,8 @@ enum class EEgnisAudioTrigger : uint8
 	
 	/** Se abre el mapa (BeginPlay del mapa). Pensado para Music Rules: devuelve la musica al estado del mapa. */
 	MapEntered UMETA(DisplayName = "Mapa - Se abre"),
+	/** El jugador elige un nodo del mapa. El sonido de cada tipo de nodo esta en Node Type Events. */
+	MapNodeSelected UMETA(DisplayName = "Mapa - Elegir nodo"),
 	
 	/** Una pieza del jugador muere. Suena justo antes de desaparecer. */
 	AllyDied UMETA(DisplayName = "Muerte - Pieza del jugador"),
@@ -77,4 +84,18 @@ enum class EEgnisAudioTrigger : uint8
 
 	/** Un estado nuevo se aplica a un personaje. El sonido propio de cada estado esta en Status Events. */
 	StatusApplied UMETA(DisplayName = "Estado - Aplicado"),
+	
+	/** Dialogo: empieza, aparece una linea nueva, el jugador elige una opcion, termina. */
+	DialogueStarted UMETA(DisplayName = "Dialogo - Empieza"),
+	DialogueLine UMETA(DisplayName = "Dialogo - Linea nueva"),
+	DialogueChoice UMETA(DisplayName = "Dialogo - Elegir opcion"),
+	DialogueEnded UMETA(DisplayName = "Dialogo - Termina"),
+	
+	/** Entornos de combate. */
+	FogStarted UMETA(DisplayName = "Entorno - Niebla aparece"),
+	FogEnded UMETA(DisplayName = "Entorno - Niebla se va"),
+	EvilRainStarted UMETA(DisplayName = "Entorno - Lluvia de corrupcion"),
+	GeyserWarning UMETA(DisplayName = "Entorno - Geiser aviso"),
+	GeyserErupt UMETA(DisplayName = "Entorno - Geiser erupciona"),
+	GeyserRetract UMETA(DisplayName = "Entorno - Geiser se retira"),
 };

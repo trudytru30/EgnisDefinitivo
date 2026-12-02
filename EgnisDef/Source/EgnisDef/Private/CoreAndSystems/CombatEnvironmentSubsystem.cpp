@@ -1,5 +1,4 @@
 #include "CoreAndSystems/CombatEnvironmentSubsystem.h"
-
 #include "Characters/Enemy.h"
 #include "CoreAndSystems/EgnisEnvironmentSettings.h"
 #include "CoreAndSystems/HealthAttributeSet.h"
@@ -10,6 +9,7 @@
 #include "Map/EventCombatSubsystem.h"
 #include "TimerManager.h"
 #include "CoreAndSystems/GeyserSubsystem.h"
+#include "CoreAndSystems/AudioManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisEnvironment, Log, All);
 
@@ -98,6 +98,7 @@ void UCombatEnvironmentSubsystem::StartEnvironment(FName Name)
 		break;
 	case ECombatEnvironment::EvilRain:
 		UE_LOG(LogEgnisEnvironment, Log, TEXT("[Entorno] EvilRain activa: los enemigos mejoran al empezar el combate."));
+		UAudioManager::FireTrigger(this, EEgnisAudioTrigger::EvilRainStarted);
 		break;
 	case ECombatEnvironment::Geiser:
 		if (UGeyserSubsystem* Geyser = GetWorld() ? GetWorld()->GetSubsystem<UGeyserSubsystem>() : nullptr)
@@ -160,6 +161,7 @@ void UCombatEnvironmentSubsystem::SetFogActive(bool bActive)
 	}
 
 	UE_LOG(LogEgnisEnvironment, Log, TEXT("[Entorno] Niebla %s."), bActive ? TEXT("ACTIVA") : TEXT("quitada"));
+	UAudioManager::FireTrigger(this, bActive ? EEgnisAudioTrigger::FogStarted : EEgnisAudioTrigger::FogEnded);
 	OnFogChanged.Broadcast(bActive);
 }
 

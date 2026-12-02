@@ -1,5 +1,4 @@
 #include "CoreAndSystems/GeyserSubsystem.h"
-
 #include "Characters/CharacterBase.h"
 #include "CoreAndSystems/CombatLibrary.h"
 #include "CoreAndSystems/EgnisEnvironmentSettings.h"
@@ -9,6 +8,7 @@
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
+#include "CoreAndSystems/AudioManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisGeyser, Log, All);
 
@@ -197,6 +197,7 @@ void UGeyserSubsystem::OnPlayerTurnStarted()
 	else if (Settings->bGeyserWarnBeforeEruption && (Round + 1) % Period == 0)
 	{
 		UE_LOG(LogEgnisGeyser, Log, TEXT("[Geiser] Ronda %d: AVISO, erupcionan al empezar la siguiente."), Round);
+		UAudioManager::FireTrigger(this, EEgnisAudioTrigger::GeyserWarning);
 		SetState(EGeyserState::Warning);
 	}
 	else
@@ -212,6 +213,7 @@ void UGeyserSubsystem::Erupt()
 
 	const UEgnisEnvironmentSettings* Settings = GetDefault<UEgnisEnvironmentSettings>();
 	UE_LOG(LogEgnisGeyser, Log, TEXT("[Geiser] Ronda %d: ERUPCION en %d casilla(s)."), Round, Tiles.Num());
+	UAudioManager::FireTrigger(this, EEgnisAudioTrigger::GeyserErupt);
 
 	// 1) Daño a quien este encima (antes de bloquear). Si muere, el actor se destruye
 	TArray<TWeakObjectPtr<ACharacterBase>> ToPush;
@@ -305,6 +307,7 @@ void UGeyserSubsystem::Retract()
 		}
 	}
 	UE_LOG(LogEgnisGeyser, Log, TEXT("[Geiser] Ronda %d: los geiseres se retiran."), Round);
+	UAudioManager::FireTrigger(this, EEgnisAudioTrigger::GeyserRetract);
 	SetState(EGeyserState::Idle);
 }
 
