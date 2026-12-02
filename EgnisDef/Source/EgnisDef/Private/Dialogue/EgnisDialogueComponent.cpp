@@ -4,6 +4,7 @@
 #include "CoreAndSystems/GameTextRow.h"
 #include "Map/EventPoolSubsystem.h"
 #include "Map/EventCombatSubsystem.h"
+#include "Dialogue/EgnisEventFlagSubsystem.h"
 
 #include "Components/PrimitiveComponent.h"
 #include "Components/SphereComponent.h"
@@ -486,6 +487,17 @@ bool UEgnisDialogueComponent::FindRow(FName RowID, FEgnisDialogueRow& OutRow) co
 	return true;
 }
 
+void UEgnisDialogueComponent::GetChildRows(FName ParentRowID, TArray<FEgnisDialogueRow>& OutRows) const
+{
+	for (const FEgnisDialogueRow& Row : Rows)
+	{
+		if (Row.ParentRowID == ParentRowID)
+		{
+			OutRows.Add(Row);
+		}
+	}
+}
+
 bool UEgnisDialogueComponent::IsEndToken(FName RowID)
 {
 	return RowID.IsNone() || RowID.ToString().Equals(TEXT("END"), ESearchCase::IgnoreCase);
@@ -510,7 +522,16 @@ bool UEgnisDialogueComponent::EvaluateConditions(const FString& Conditions) cons
 			Part.TrimStartInline();
 		}
 		const bool* Value = Flags.Find(FName(*Part));
-		const bool bFlag = Value ? *Value : false;
+		bool bFlag = Value ? *Value : false;
+		// TODO nuevo: si el componente no tiene ese flag, se pregunta a los flags de la run (hasX, unlockedX, zona...)
+		if (!Value)
+		{
+			const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+			if (UEgnisEventFlagSubsystem* FlagSub = GI ? const_cast<UGameInstance*>(GI)->GetSubsystem<UEgnisEventFlagSubsystem>() : nullptr)
+			{
+				bFlag = FlagSub->GetFlag(FName(*Part));
+			}
+		}
 		if (bFlag == bNegate)
 		{
 			return false;
