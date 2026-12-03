@@ -2,24 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "Cards/CardEffect.h"
+#include "VFX/VFXChainTargets.h"
 #include "Card_IvyVFXEffect.generated.h"
 
 class UIvyVFXSettings;
 class AIvyVFXActor;
-
-/** A que piezas cercanas al objetivo se propaga la hiedra (solo visual). */
-UENUM(BlueprintType)
-enum class EIvyPropagationTargets : uint8
-{
-	// Piezas del mismo equipo que el objetivo (si el objetivo es un enemigo, se propaga por enemigos).
-	SameTeamAsTarget UMETA(DisplayName = "Mismo equipo que el objetivo"),
-	// Solo enemigos de quien juega la carta.
-	EnemiesOfCaster UMETA(DisplayName = "Enemigos de quien juega la carta"),
-	// Solo aliados de quien juega la carta.
-	AlliesOfCaster UMETA(DisplayName = "Aliados de quien juega la carta"),
-	// Cualquier pieza.
-	AnyPiece UMETA(DisplayName = "Cualquier pieza"),
-};
 
 /**
  * Efecto de carta que lanza el VFX de hiedra. SOLO ES VISUAL: no hace dano ni aplica estados.
@@ -63,7 +50,7 @@ public:
 
 	// Que piezas cuentan para la propagacion.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "IvyVFX|Propagacion", meta = (EditCondition = "PropagationRadius > 0"))
-	EIvyPropagationTargets PropagationTargets = EIvyPropagationTargets::SameTeamAsTarget;
+	EVFXChainTargets PropagationTargets = EVFXChainTargets::SameTeamAsTarget;
 
 	/**
 	 * Lanza la hiedra por una lista de piezas, en orden (la primera es el origen). Util para efectos propios que ya
@@ -80,5 +67,4 @@ public:
 
 private:
 	void Play(ACharacterBase* Self, AActor* TargetActor, const FVector* TileLocation);
-	void CollectPropagation(ACharacterBase* Self, AActor* TargetActor, const FVector& TargetLocation, TArray<AActor*>& InOutChain) const;
 };
