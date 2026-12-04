@@ -43,6 +43,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Audio|FMOD")
 	void PlayTrigger(EEgnisAudioTrigger Trigger, UFMODEvent* OverrideEvent = nullptr, AActor* Context = nullptr);
 	
+	// Devuelve el AudioManager del juego (o nullptr). Para engancharse desde cualquier clase con una linea.
+	static UAudioManager* Get(const UObject* WorldContext);
+
+	// Atajo: lanza un momento sin tener que buscar el AudioManager.
+	static void FireTrigger(const UObject* WorldContext, EEgnisAudioTrigger Trigger, AActor* Context = nullptr);
+
+	// Elegir un nodo del mapa: el momento general y el sonido de ese tipo de nodo (Node Type Events)
+	void PlayNodeTypeSound(EMapNodeType NodeType);
+
+	// Cue de la columna AudioCue del Excel de dialogos (Dialogue Cue Events)
+	void PlayDialogueCue(const FString& Cue);
+	
 	// Suena el sonido del culto de una carta (el base lo lanza cada efecto). Context = quien juega la carta.
 	UFUNCTION(BlueprintCallable, Category = "Audio|FMOD")
 	void PlayCultSound(FGameplayTag Cult, AActor* Context = nullptr);
@@ -76,6 +88,8 @@ public:
 	void SetTimeRemainingRatio(float Ratio);
 	void SetBossActive(bool bActive);
 	void SetMapState(EMapSection Section, EMapNodeType NodeType, int32 Difficulty);
+	// Cambia solo el tipo de nodo (por ejemplo, un evento que pasa a combate)
+	void SetMapNodeType(EMapNodeType NodeType);
 
 	// Como SetMusicParameter, pero no manda nada si el valor casi no ha cambiado (para parametros que se actualizan muy a menudo)
 	void SetMusicParameterIfChanged(FName ParameterName, float Value, float Tolerance = 0.01f);
@@ -147,6 +161,9 @@ public:
 
 private:
 
+	// True si "Poco tiempo" ya ha sonado en este combate (se reinicia al subir el tiempo por encima del umbral)
+	bool bLowTimeFired = false;
+	
 	UPROPERTY()
 	TObjectPtr<UAudioDataAsset> AudioData;
 
@@ -163,4 +180,7 @@ private:
 	void PlaySoundFromArray(const TArray<TObjectPtr<USoundBase>>& Sounds, int32 Index, const TCHAR* CategoryName);
 	// Reproduce un evento FMOD en 2D con un multiplicador de pitch (1 = sin cambio)
 	void PlayEvent2DWithPitch(UFMODEvent* Event, float Pitch);
+	
+	// Manda el tipo de nodo a MapNodeTypeParameter y a los extra
+	void SendMapNodeType(EMapNodeType NodeType);
 };

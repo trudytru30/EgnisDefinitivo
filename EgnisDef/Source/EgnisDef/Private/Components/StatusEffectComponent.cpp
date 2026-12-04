@@ -256,6 +256,7 @@ bool UStatusEffectComponent::ApplyStatus(EStatusType Type, int32 Turns, ACharact
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("[%s] Estado aplicado: %d (%d turnos, valor %.1f)"), *GetOwner()->GetName(), (int32)Type, Turns, NewStatus.Magnitude);
+	PlayStatusAppliedSound(Type);
 	OnStatusChanged.Broadcast();
 	return true;
 }
@@ -316,6 +317,7 @@ int32 UStatusEffectComponent::ApplyFieryCurse(int32 Charges, ACharacterBase* Sou
 		Applied++;
 		UE_LOG(LogTemp, Log, TEXT("[%s] Maldicion Ignea: carga aplicada (probabilidad %.0f%%), cargas: %d/%d"),
 			*OwnerChar->GetName(), Chance * 100.f, Stacks, CurseChargesToKill);
+		PlayStatusAppliedSound(EStatusType::Status_FieryCurse);
 		OnStatusChanged.Broadcast();
 
 		if (Stacks >= CurseChargesToKill)
@@ -509,6 +511,7 @@ bool UStatusEffectComponent::ApplyAshes(int32 Stacks, ACharacterBase* Source)
 		Existing->Stacks += Stacks;
 		Existing->Source = Source;
 		UE_LOG(LogTemp, Log, TEXT("[%s] Cenizas: +%d, cargas: %d"), *GetOwner()->GetName(), Stacks, Existing->Stacks);
+		PlayStatusAppliedSound(EStatusType::Status_Ashes);
 		OnStatusChanged.Broadcast();
 		return true;
 	}
@@ -524,8 +527,9 @@ bool UStatusEffectComponent::ApplyAshes(int32 Stacks, ACharacterBase* Source)
 	{
 		ASC->AddLooseGameplayTag(TAG_Status_Ashes);
 	}
-
+	
 	UE_LOG(LogTemp, Log, TEXT("[%s] Cenizas aplicadas, cargas: %d"), *GetOwner()->GetName(), Stacks);
+	PlayStatusAppliedSound(EStatusType::Status_Ashes);
 	OnStatusChanged.Broadcast();
 	return true;
 }

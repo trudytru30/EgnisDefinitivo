@@ -7,6 +7,7 @@
 #include "Characters/Ally.h"
 #include "Characters/HeroDataAsset.h"
 #include "Components/StatusEffectComponent.h"
+#include "CoreAndSystems/AudioManager.h"
 #include "CoreAndSystems/Board.h"
 #include "CoreAndSystems/BattleManager.h"
 #include "CoreAndSystems/BattleSceneManager.h"
@@ -173,7 +174,7 @@ AAlly* UEgnisAbilityLibrary::SpawnSummon(ACharacterBase* SummonOwner, TSubclassO
 	{
 		BM->RegisterUnit(Summon);
 	}
-
+	UAudioManager::FireTrigger(SummonOwner, EEgnisAudioTrigger::SummonCreated, Summon);
 	SendEvent(SummonOwner, TAG_Event_Summon_Created, SummonOwner, Summon, 0.f, nullptr, FGameplayTagContainer());
 	return Summon;
 }

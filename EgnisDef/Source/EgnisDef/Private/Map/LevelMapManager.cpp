@@ -13,7 +13,6 @@
 #include "UObject/Package.h"
 #include "CoreAndSystems/AudioManager.h"
 #include "CoreAndSystems/AudioDataAsset.h"
-#include "CoreAndSystems/AudioManager.h"
 #include "CoreAndSystems/AudioDataAsset.h"
 
 void ALevelMapManager::BeginPlay()
@@ -166,6 +165,7 @@ bool ALevelMapManager::TryEnterNode(FName NodeID)
         if (UAudioManager* AM = GetGameInstance()->GetSubsystem<UAudioManager>())
         {
             AM->SetMapState(Selected->Data.Section, Selected->Data.NodeType, Selected->Data.DifficultyLevel);
+            AM->PlayNodeTypeSound(Selected->Data.NodeType);
         }
 
         UCombatPoolSubsystem* CombatPool = GetGameInstance()->GetSubsystem<UCombatPoolSubsystem>();

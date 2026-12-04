@@ -5,6 +5,7 @@
 #include "CoreAndSystems/AudioTriggers.h"
 #include "GameplayTagContainer.h"
 #include "Components/StatusEffectTypes.h"
+#include "Map/MapTypes.h"
 #include "AudioDataAsset.generated.h"
 
 class UFMODEvent;
@@ -53,6 +54,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD")
 	TMap<EStatusType, TObjectPtr<UFMODEvent>> StatusEvents;
 	
+	// Sonido por tipo de nodo del mapa: suena ademas del general "Mapa - Elegir nodo". Una fila por tipo.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD")
+	TMap<EMapNodeType, TObjectPtr<UFMODEvent>> NodeTypeEvents;
+
+	// Sonidos que se lanzan desde la columna AudioCue del Excel de dialogos: nombre del cue -> evento.
+	// Las filas NO se crean solas: se añaden a mano con el nombre exacto que diseño escribe en el Excel.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD")
+	TMap<FName, TObjectPtr<UFMODEvent>> DialogueCueEvents;
+
+	// Cuando el tiempo restante del combate baja de este valor (0 a 1) suena "Combate - Poco tiempo". 0 = nunca.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD", meta = (ClampMin = "0", ClampMax = "1"))
+	float LowTimeRatio = 0.2f;
+	
 	// Evento de la musica del juego. Se arranca una sola vez y se controla con parametros globales de FMOD.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music")
 	TObjectPtr<UFMODEvent> MusicEvent;
@@ -93,6 +107,10 @@ public:
 	// Tipo del nodo elegido: 0 Combate, 1 Jefe, 2 Campamento, 3 Evento, 4 Mision, 5 Tienda
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music|Mapa")
 	FName MapNodeTypeParameter;
+	
+	// Otros parametros globales que reciben el mismo valor que MapNodeTypeParameter (por ejemplo, si FMOD usa dos parametros a la vez)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music|Mapa")
+	TArray<FName> ExtraMapNodeTypeParameters;
 
 	// Dificultad (numero) del nodo elegido
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FMOD|Music|Mapa")

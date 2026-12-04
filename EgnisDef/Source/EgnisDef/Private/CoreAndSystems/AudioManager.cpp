@@ -5,6 +5,9 @@
 #include "FMODBlueprintStatics.h"
 #include "FMODEvent.h"
 #include "Characters/CharacterBase.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 
 void UAudioManager::SetAudioData(UAudioDataAsset* Data)
 {
@@ -167,9 +170,29 @@ void UAudioManager::SetUnitsAlive(int32 Allies, int32 Enemies)
 
 void UAudioManager::SetTimeRemainingRatio(float Ratio)
 {
-	if (AudioData)
+	if (!AudioData)
 	{
-		SetMusicParameterIfChanged(AudioData->TimeRemainingParameter, FMath::Clamp(Ratio, 0.0f, 1.0f));
+		return;
+	}
+
+	const float Clamped = FMath::Clamp(Ratio, 0.0f, 1.0f);
+	SetMusicParameterIfChanged(AudioData->TimeRemainingParameter, Clamped);
+
+	// "Poco tiempo": una vez al bajar del umbral; se rearma si el tiempo vuelve a subir (tiempo extra o combate nuevo)
+	if (AudioData->LowTimeRatio > 0.f)
+	{
+		if (Clamped <= AudioData->LowTimeRatio)
+		{
+			if (!bLowTimeFired)
+			{
+				bLowTimeFired = true;
+				PlayTrigger(EEgnisAudioTrigger::TimeLow);
+			}
+		}
+		else
+		{
+			bLowTimeFired = false;
+		}
 	}
 }
 
@@ -181,12 +204,32 @@ void UAudioManager::SetBossActive(bool bActive)
 	}
 }
 
+void UAudioManager::SetMapNodeType(EMapNodeType NodeType)
+{
+	SendMapNodeType(NodeType);
+}
+
+void UAudioManager::SendMapNodeType(EMapNodeType NodeType)
+{
+	if (!AudioData)
+	{
+		return;
+	}
+
+	const float Value = static_cast<float>(static_cast<int32>(NodeType));
+	SetMusicParameter(AudioData->MapNodeTypeParameter, Value);
+	for (const FName& Extra : AudioData->ExtraMapNodeTypeParameters)
+	{
+		SetMusicParameter(Extra, Value);
+	}
+}
+
 void UAudioManager::SetMapState(EMapSection Section, EMapNodeType NodeType, int32 Difficulty)
 {
 	if (AudioData)
 	{
 		SetMusicParameter(AudioData->MapSectionParameter, static_cast<float>(static_cast<int32>(Section)));
-		SetMusicParameter(AudioData->MapNodeTypeParameter, static_cast<float>(static_cast<int32>(NodeType)));
+		SendMapNodeType(NodeType);
 		SetMusicParameter(AudioData->MapDifficultyParameter, static_cast<float>(Difficulty));
 	}
 }
@@ -255,6 +298,59 @@ void UAudioManager::PlayStatusSound(EStatusType Status, AActor* Context)
 
 	const ACharacterBase* Character = Cast<ACharacterBase>(Context);
 	PlayEvent2DWithPitch(Found->Get(), Character ? Character->GetAudioPitch() : 1.f);
+}
+
+UAudioManager* UAudioManager::Get(const UObject* WorldContext)
+{
+	const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UAudioManager>() : nullptr;
+}
+
+void UAudioManager::FireTrigger(const UObject* WorldContext, EEgnisAudioTrigger Trigger, AActor* Context)
+{
+	if (UAudioManager* AM = Get(WorldContext))
+	{
+		AM->PlayTrigger(Trigger, nullptr, Context);
+	}
+}
+
+void UAudioManager::PlayNodeTypeSound(EMapNodeType NodeType)
+{
+	PlayTrigger(EEgnisAudioTrigger::MapNodeSelected);
+	UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Nodo %s"), *UEnum::GetValueAsString(NodeType));
+
+	if (!AudioData)
+	{
+		return;
+	}
+	const TObjectPtr<UFMODEvent>* Found = AudioData->NodeTypeEvents.Find(NodeType);
+	if (Found && IsValid(Found->Get()))
+	{
+		PlayEvent2DWithPitch(Found->Get(), 1.f);
+	}
+}
+
+void UAudioManager::PlayDialogueCue(const FString& Cue)
+{
+	const FName CueName(*Cue.TrimStartAndEnd());
+	if (CueName.IsNone())
+	{
+		return;
+	}
+	UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Cue de dialogo %s"), *CueName.ToString());
+
+	if (!AudioData)
+	{
+		return;
+	}
+	const TObjectPtr<UFMODEvent>* Found = AudioData->DialogueCueEvents.Find(CueName);
+	if (!Found || !IsValid(Found->Get()))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[AudioManager]: El cue de dialogo '%s' no tiene evento en Dialogue Cue Events"), *CueName.ToString());
+		return;
+	}
+	PlayEvent2DWithPitch(Found->Get(), 1.f);
 }
 
 // ── SFX ──────────────────────────────────────────────────────────────────────

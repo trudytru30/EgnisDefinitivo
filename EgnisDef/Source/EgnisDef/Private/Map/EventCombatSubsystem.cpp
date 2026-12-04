@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Map/MapProgressionSubsystem.h"
+#include "CoreAndSystems/AudioManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisEventCombat, Log, All);
 
@@ -82,6 +83,16 @@ bool UEventCombatSubsystem::ConsumeCombatRequest(FName NodeID, FName& OutLevelKe
 	bRequested = false;
 	bInCombat = true;
 	CombatNodeID = NodeID;
+	
+	// Musica: el dialogo del evento acaba y empieza el combate, asi que pasa a la musica de combate
+	if (const UGameInstance* GI = GetGameInstance())
+	{
+		if (UAudioManager* AM = GI->GetSubsystem<UAudioManager>())
+		{
+			AM->SetMapNodeType(EMapNodeType::Combat);
+		}
+	}
+	
 	UE_LOG(LogEgnisEventCombat, Log, TEXT("Combate de evento en el nodo %s: %d accion(es) al ganar, %d al perder."),
 		*NodeID.ToString(), WinActions.Num(), LoseActions.Num());
 	return true;

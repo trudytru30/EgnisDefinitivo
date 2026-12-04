@@ -21,7 +21,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UObject/UObjectIterator.h"
-
+#include "CoreAndSystems/AudioManager.h"
 #include "Map/MapProgressionSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -627,6 +627,7 @@ void UEgnisDialogueComponent::StartDialogue(FName RowID)
 	{
 		SetUIInput(true);
 	}
+	UAudioManager::FireTrigger(this, EEgnisAudioTrigger::DialogueStarted);
 	OnDialogueStarted.Broadcast(RowID);
 	GoTo(RowID);
 }
@@ -855,6 +856,7 @@ void UEgnisDialogueComponent::ShowLine(const FEgnisDialogueRow& Row)
 	{
 		Widget->ShowLine(CurrentLine);
 	}
+	UAudioManager::FireTrigger(this, EEgnisAudioTrigger::DialogueLine);
 	OnLineShown.Broadcast(CurrentLine);
 }
 
@@ -908,6 +910,10 @@ void UEgnisDialogueComponent::FireRowEvents(const FEgnisDialogueRow& Row)
 	if (!Row.AudioCue.IsEmpty())
 	{
 		OnAudioCue.Broadcast(Row.AudioCue, Row.RowID);
+		if (UAudioManager* AM = UAudioManager::Get(this))
+		{
+			AM->PlayDialogueCue(Row.AudioCue);
+		}
 		if (bPrintActionsOnScreen)
 		{
 			EgnisDialogue::ScreenMessage(FString::Printf(TEXT("[Dialogos] Audio: %s"), *Row.AudioCue), FColor::Cyan);
@@ -937,6 +943,7 @@ void UEgnisDialogueComponent::SelectChoice(int32 ChoiceIndex)
 		return;
 	}
 	const FEgnisDialogueRow ChoiceRow = Rows[Index];
+	UAudioManager::FireTrigger(this, EEgnisAudioTrigger::DialogueChoice);
 	FireRowEvents(ChoiceRow);
 	GoTo(ChoiceRow.NextRowID);
 }
@@ -955,6 +962,7 @@ void UEgnisDialogueComponent::EndDialogue()
 		Widget->RemoveFromParent();
 	}
 	SetUIInput(false);
+	UAudioManager::FireTrigger(this, EEgnisAudioTrigger::DialogueEnded);
 	OnDialogueEnded.Broadcast();
 	
 	if (bMapEventActive)
