@@ -34,6 +34,10 @@ public:
 	// Devuelve solo los héroes que están desbloqueados (para la UI de despliegue)
 	UFUNCTION(BlueprintCallable, Category = "Run|Characters")
 	TArray<FHeroRuntimeData> GetUnlockedHeroes() const;
+	
+	// Todos los héroes del roster (desbloqueados o no). Lo usa AddCharacter de los eventos para elegir un héroe aún bloqueado
+	UFUNCTION(BlueprintCallable, Category = "Run|Characters")
+	TArray<FHeroRuntimeData> GetAllHeroes() const;
 
 	// Desbloquear un personaje específico por su clave FName de la fila
 	//ahora es HeroId (nombre del DataAsset, ej. "DA_Tothüm")no la fila de clase

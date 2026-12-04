@@ -34,6 +34,22 @@ struct FRunModifier
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Run Modifier")
 	TMap<ERunModifierStat, float> StatDeltas;
 
+	// Multiplicador por stat (Power 2 = el doble, 0.75 = un 25% menos). Se aplica redondeando
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Run Modifier")
+	TMap<ERunModifierStat, float> StatMultipliers;
+
+	// Multiplicador de la vida máxima (y actual) del héroe al desplegarlo (1.25 = +25%)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Run Modifier")
+	float VitalityMultiplier = 1.f;
+
+	// Suma esta cantidad a UNA stat al azar por héroe (la que salga se guarda en RolledStats)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Run Modifier")
+	float RandomStatDelta = 0.f;
+
+	// Stat sacada para cada héroe con RandomStatDelta (se rellena sola al aplicar)
+	UPROPERTY(Transient)
+	TMap<FName, ERunModifierStat> RolledStats;
+	
 	// Multiplicador del daño que HACE el héroe afectado (0.5 = hace la mitad, 2 = el doble)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Run Modifier")
 	float DamageDealtMultiplier = 1.f;
