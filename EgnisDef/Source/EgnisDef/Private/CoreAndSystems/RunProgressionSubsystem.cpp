@@ -45,6 +45,13 @@ TArray<FHeroRuntimeData> URunProgressionSubsystem::GetUnlockedHeroes() const
 	return Result;
 }
 
+TArray<FHeroRuntimeData> URunProgressionSubsystem::GetAllHeroes() const
+{
+	TArray<FHeroRuntimeData> Result;
+	PlayerRoster.GenerateValueArray(Result);
+	return Result;
+}
+
 void URunProgressionSubsystem::UnlockHero(FName HeroId) //antes HeroRowName
 {
 	if (FHeroRuntimeData* FoundHero = PlayerRoster.Find(HeroId))
