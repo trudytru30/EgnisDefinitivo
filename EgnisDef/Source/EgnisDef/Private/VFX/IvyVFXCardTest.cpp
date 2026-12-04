@@ -166,11 +166,11 @@ bool FIvyVFXCardTest::RunTest(const FString& Parameters)
         UBaseCard* Card = MakeCard(ECardTarget::Enemy);
         Effect->PropagationRadius = 1;
         Effect->MaxPropagatedPieces = 5;
-        Effect->PropagationTargets = EIvyPropagationTargets::AnyPiece;
+        Effect->PropagationTargets = EVFXChainTargets::AnyPiece;
         Run(Card, Enemy, Enemy->GetActorLocation());
         ExpectIvy(TEXT("Cualquiera"), 4);
         Clear();
-        Effect->PropagationTargets = EIvyPropagationTargets::AlliesOfCaster;
+        Effect->PropagationTargets = EVFXChainTargets::AlliesOfCaster;
         Run(Card, Enemy, Enemy->GetActorLocation());
         if (AIvyVFXActor* Ivy = ExpectIvy(TEXT("Aliados"), 3))
         {
