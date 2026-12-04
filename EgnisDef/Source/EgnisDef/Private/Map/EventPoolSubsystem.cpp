@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Map/EventPoolDataAsset.h"
+#include "Dialogue/EgnisEventFlagSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisEventPool, Log, All);
 
@@ -107,6 +108,8 @@ bool UEventPoolSubsystem::ResolveEventForNode(FName NodeID, EMapSection Section,
 	TArray<const FEventPoolEntry*> Candidates;
 	TArray<float> EffectiveWeights;
 	float TotalWeight = 0.f;
+	UGameInstance* PoolGI = GetGameInstance();
+	UEgnisEventFlagSubsystem* FlagSub = PoolGI ? PoolGI->GetSubsystem<UEgnisEventFlagSubsystem>() : nullptr;
 	auto CollectCandidates = [&]()
 	{
 		Candidates.Reset();
@@ -122,6 +125,11 @@ bool UEventPoolSubsystem::ResolveEventForNode(FName NodeID, EMapSection Section,
 			const float Effective = Entry.Weight * FMath::Pow(Pool->RepeatWeightMultiplier, static_cast<float>(Uses));
 			if (Effective <= 0.f)
 			{
+				continue;
+			}
+			if (FlagSub && !FlagSub->IsEventAvailable(Entry.EventID))
+			{
+				UE_LOG(LogEgnisEventPool, Log, TEXT("[EventPool] %s descartado: no cumple sus condiciones."), *Entry.EventID.ToString());
 				continue;
 			}
 			Candidates.Add(&Entry);

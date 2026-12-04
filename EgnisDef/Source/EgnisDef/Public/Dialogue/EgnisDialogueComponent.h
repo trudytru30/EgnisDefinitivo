@@ -153,6 +153,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Dialogue")
 	bool FindRow(FName RowID, FEgnisDialogueRow& OutRow) const;
+	
+	/** Filas cuyo Parent_Row_ID es el indicado (p. ej. las Variant de un Random). */
+	void GetChildRows(FName ParentRowID, TArray<FEgnisDialogueRow>& OutRows) const;
 
 	/** Vuelve a cargar los datos (descarga de nuevo el Excel). */
 	UFUNCTION(BlueprintCallable, Category = "Dialogue")
