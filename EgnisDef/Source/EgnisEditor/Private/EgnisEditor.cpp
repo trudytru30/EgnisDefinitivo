@@ -30,7 +30,7 @@ void FEgnisEditorModule::RegisterDetailCustomizations()
         ULevelDataAsset::StaticClass()->GetFName(),
         FOnGetDetailCustomizationInstance::CreateStatic(&FLevelDataAssetCustomization::MakeInstance));
 
-    PropertyModule.NotifyCustomizationModuleChanged();
+    PropertyModule.NotifyCustomizationModuleChanged	();
 }
 
 void FEgnisEditorModule::UnregisterDetailCustomizations()

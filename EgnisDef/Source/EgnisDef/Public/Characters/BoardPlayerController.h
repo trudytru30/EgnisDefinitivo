@@ -265,6 +265,8 @@ private:
     void HandleTopDownViewKey();
     void UpdateTopDownBlend(float DeltaTime);
     bool TraceUnderCursor(ECollisionChannel Channel, FHitResult& OutHit ) const;
+    // Unidad u obstaculo bajo el raton: primero su colision y, si no da en ninguno, lo que ocupa la casilla del tablero
+    bool TraceUnitUnderCursor(FHitResult& OutHit) const;
 
     // --- NUEVAS FUNCIONES DE REFACTORIZACIÓN ---
     void ProcessCardStateInput();

@@ -291,7 +291,7 @@ void ABoardPlayerController::HandleRightClick()
     if (!BSM || BSM->CurrentPhase != EScenePhase::Deployment || !DPM) return;
 
     FHitResult Hit;
-    if (!TraceUnderCursor(UnitTraceChannel, Hit)) return;
+    if (!TraceUnitUnderCursor(Hit)) return;
 
     AAlly* ClickedAlly = Cast<AAlly>(Hit.GetActor());
     if (ClickedAlly && DPM->RemoveDeployedHero(ClickedAlly))
@@ -357,7 +357,7 @@ bool ABoardPlayerController::ResolveCardTargetUnderCursor(ACharacterBase*& OutTa
 
     if (PendingCardTarget == ECardTarget::Enemy)
     {
-        if (!TraceUnderCursor(UnitTraceChannel, Hit)) return false;
+        if (!TraceUnitUnderCursor(Hit)) return false;
         
         // Obstaculo destructible: solo si algun efecto de la carta puede golpearlo. Viaja por Location, sin unidad
         AObstacleBase* Obstacle = Cast<AObstacleBase>(Hit.GetActor());
@@ -377,7 +377,7 @@ bool ABoardPlayerController::ResolveCardTargetUnderCursor(ACharacterBase*& OutTa
     }
     else if (PendingCardTarget == ECardTarget::Ally)
     {
-        if (!TraceUnderCursor(UnitTraceChannel, Hit)) return false;
+        if (!TraceUnitUnderCursor(Hit)) return false;
         OutTargetUnit = Cast<ACharacterBase>(Hit.GetActor());
         if (!OutTargetUnit || OutTargetUnit->GetTeam() != 0)
         {
@@ -533,7 +533,7 @@ void ABoardPlayerController::SelectAdjacentAlly(int32 Direction)
 bool ABoardPlayerController::TrySelectAlly()
 {
     FHitResult Hit;
-    if (TraceUnderCursor(UnitTraceChannel, Hit))
+    if (TraceUnitUnderCursor(Hit))
     {
         if (ACharacterBase* ClickedCharacter = Cast<ACharacterBase>(Hit.GetActor()))
         {
@@ -586,6 +586,40 @@ bool ABoardPlayerController::TraceUnderCursor(ECollisionChannel Channel, FHitRes
     }
 
     return bHit;
+}
+
+bool ABoardPlayerController::TraceUnitUnderCursor(FHitResult& OutHit) const
+{
+    if (TraceUnderCursor(UnitTraceChannel, OutHit)
+        && (Cast<ACharacterBase>(OutHit.GetActor()) || Cast<AObstacleBase>(OutHit.GetActor())))
+    {
+        return true;
+    }
+
+    // Las colisiones de los modelos no miden lo mismo: si el clic no da en ninguna, vale la casilla
+    FHitResult BoardHit;
+    if (!TraceUnderCursor(BoardTraceChannel, BoardHit))
+    {
+        return false;
+    }
+    ABoard* HitBoard = Cast<ABoard>(BoardHit.GetActor());
+    FTileCoord Tile;
+    if (!HitBoard || !HitBoard->WorldPointToTile(BoardHit.ImpactPoint, Tile))
+    {
+        return false;
+    }
+    AActor* Occupant = HitBoard->GetTileOccupant(Tile);
+    if (!IsValid(Occupant))
+    {
+        return false;
+    }
+
+    OutHit = BoardHit;
+    OutHit.HitObjectHandle = FActorInstanceHandle(Occupant);
+    OutHit.Component = Occupant->GetRootComponent() ? Cast<UPrimitiveComponent>(Occupant->GetRootComponent()) : nullptr;
+    OutHit.ImpactPoint = Occupant->GetActorLocation();
+    OutHit.Location = OutHit.ImpactPoint;
+    return true;
 }
 
 void ABoardPlayerController::OpenMenu()
