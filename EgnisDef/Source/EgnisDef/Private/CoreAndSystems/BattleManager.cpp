@@ -19,6 +19,7 @@
 #include "CoreAndSystems/PlatformTileSubsystem.h"
 #include "Characters/DaewaBoss.h"
 #include "Characters/GholMiniboss.h"
+#include "CoreAndSystems/CombatEnvironmentSubsystem.h"
 
 class AAlly;
 
@@ -792,6 +793,11 @@ bool UBattleManager::IsPlayerTurn() const
 
 void UBattleManager::NotifyTeamTurnStart(int32 Team)
 {
+	if (UCombatEnvironmentSubsystem* Env = GetWorld() ? GetWorld()->GetSubsystem<UCombatEnvironmentSubsystem>() : nullptr)
+	{
+		Env->OnTeamTurnStart(Team);
+	}
+	
 	// Copia porque un efecto de inicio de turno puede acabar matando a una unidad y alterar CharactersOnField
 	const TArray<ACharacterBase*> Snapshot = CharactersOnField;
 	for (ACharacterBase* Character : Snapshot)

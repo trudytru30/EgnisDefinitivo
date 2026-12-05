@@ -38,6 +38,7 @@ void UEventCombatSubsystem::ClearAll()
 	bInCombat = false;
 	LevelKey = NAME_None;
 	Environment = NAME_None;
+	EnvironmentValue = -1.f;
 	CombatNodeID = NAME_None;
 	WinActions.Reset();
 	LoseActions.Reset();
@@ -60,10 +61,11 @@ void UEventCombatSubsystem::AddLoseAction(const FString& Action)
 	LoseActions.Add(Action);
 }
 
-void UEventCombatSubsystem::SetEnvironment(FName InEnvironment)
+void UEventCombatSubsystem::SetEnvironment(FName InEnvironment, float Value)
 {
 	Environment = InEnvironment;
-	UE_LOG(LogEgnisEventCombat, Log, TEXT("Entorno del combate: %s"), *InEnvironment.ToString());
+	EnvironmentValue = Value;
+	UE_LOG(LogEgnisEventCombat, Log, TEXT("Entorno del combate: %s (valor %.2f)"), *InEnvironment.ToString(), Value);
 }
 
 bool UEventCombatSubsystem::ConsumeCombatRequest(FName NodeID, FName& OutLevelKey)
@@ -129,8 +131,8 @@ void UEventCombatSubsystem::OnCombatFinished(UObject* WorldContext, bool bPlayer
 
 void UEventCombatSubsystem::DumpToLog() const
 {
-	UE_LOG(LogEgnisEventCombat, Log, TEXT("[EventCombat] pedido=%d, en curso=%d, nodo=%s, nivel='%s', entorno='%s'"),
-		bRequested, bInCombat, *CombatNodeID.ToString(), *LevelKey.ToString(), *Environment.ToString());
+	UE_LOG(LogEgnisEventCombat, Log, TEXT("[EventCombat] pedido=%d, en curso=%d, nodo=%s, nivel='%s', entorno='%s' (valor %.2f)"),
+	bRequested, bInCombat, *CombatNodeID.ToString(), *LevelKey.ToString(), *Environment.ToString(), EnvironmentValue);
 	for (const FString& Action : WinActions)  { UE_LOG(LogEgnisEventCombat, Log, TEXT("  OnWin:  %s"), *Action); }
 	for (const FString& Action : LoseActions) { UE_LOG(LogEgnisEventCombat, Log, TEXT("  OnLose: %s"), *Action); }
 }

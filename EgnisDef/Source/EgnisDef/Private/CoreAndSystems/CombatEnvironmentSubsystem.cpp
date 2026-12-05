@@ -10,6 +10,8 @@
 #include "TimerManager.h"
 #include "CoreAndSystems/GeyserSubsystem.h"
 #include "CoreAndSystems/AudioManager.h"
+#include "Characters/CharacterBase.h"
+#include "CoreAndSystems/CombatLibrary.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisEnvironment, Log, All);
 
@@ -49,7 +51,7 @@ void UCombatEnvironmentSubsystem::BeginDeployment()
 	const UEventCombatSubsystem* EventCombat = GI ? GI->GetSubsystem<UEventCombatSubsystem>() : nullptr;
 	if (EventCombat && EventCombat->IsEventCombat() && !EventCombat->GetEnvironment().IsNone())
 	{
-		StartEnvironment(EventCombat->GetEnvironment());
+		StartEnvironment(EventCombat->GetEnvironment(), EventCombat->GetEnvironmentValue());
 	}
 }
 
@@ -64,7 +66,8 @@ void UCombatEnvironmentSubsystem::BeginCombat()
 	}
 
 	// Los enemigos mejoran al empezar el combate (ya existen todos y el despliegue ha terminado)
-	if (Active == ECombatEnvironment::EvilRain && !bEvilRainApplied)
+	// TODO: la Lluvia ya no mejora enemigos por defecto (ahora es dano por turno, ver OnTeamTurnStart). Se reactiva con bEvilRainBuffsEnemies
+	if (Active == ECombatEnvironment::EvilRain && !bEvilRainApplied && GetDefault<UEgnisEnvironmentSettings>()->bEvilRainBuffsEnemies)
 	{
 		bEvilRainApplied = true;
 		ApplyEvilRain();
@@ -85,7 +88,7 @@ void UCombatEnvironmentSubsystem::EndCombat()
 	StopEnvironment();
 }
 
-void UCombatEnvironmentSubsystem::StartEnvironment(FName Name)
+void UCombatEnvironmentSubsystem::StartEnvironment(FName Name, float Value)
 {
 	Active = ParseEnvironment(Name);
 	ActiveName = Name;
@@ -97,7 +100,7 @@ void UCombatEnvironmentSubsystem::StartEnvironment(FName Name)
 		SetFogActive(true);
 		break;
 	case ECombatEnvironment::EvilRain:
-		UE_LOG(LogEgnisEnvironment, Log, TEXT("[Entorno] EvilRain activa: los enemigos mejoran al empezar el combate."));
+		UE_LOG(LogEgnisEnvironment, Log, TEXT("[Entorno] EvilRain activa."));
 		UAudioManager::FireTrigger(this, EEgnisAudioTrigger::EvilRainStarted);
 		break;
 	case ECombatEnvironment::Geiser:
@@ -113,6 +116,20 @@ void UCombatEnvironmentSubsystem::StartEnvironment(FName Name)
 		break;
 	}
 
+	const UEgnisEnvironmentSettings* EnvSettings = GetDefault<UEgnisEnvironmentSettings>();
+	RangePenalty = 0;
+	EvilRainDamage = 0.f;
+	if (Active == ECombatEnvironment::Fog)
+	{
+		RangePenalty = Value >= 0.f ? FMath::RoundToInt(Value) : EnvSettings->FogRangePenalty;
+		UE_LOG(LogEgnisEnvironment, Log, TEXT("[Entorno] Niebla: alcance -%d para todos."), RangePenalty);
+	}
+	else if (Active == ECombatEnvironment::EvilRain)
+	{
+		EvilRainDamage = Value >= 0.f ? Value : EnvSettings->EvilRainDamagePerTurn;
+		UE_LOG(LogEgnisEnvironment, Log, TEXT("[Entorno] EvilRain: %.0f de dano puro por turno a cada unidad."), EvilRainDamage);
+	}
+	
 	OnEnvironmentStarted.Broadcast(Active, ActiveName);
 }
 
@@ -133,6 +150,9 @@ void UCombatEnvironmentSubsystem::StopEnvironment()
 			Geyser->Clear();
 		}
 	}
+	
+	RangePenalty = 0;
+	EvilRainDamage = 0.f;
 	Active = ECombatEnvironment::None;
 	ActiveName = NAME_None;
 	bEvilRainApplied = false;
@@ -236,10 +256,59 @@ void UCombatEnvironmentSubsystem::DebugClear()
 	StopEnvironment();
 }
 
+int32 UCombatEnvironmentSubsystem::ApplyRangePenalty(const UObject* WorldContext, int32 Reach)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	const UCombatEnvironmentSubsystem* Env = World ? World->GetSubsystem<UCombatEnvironmentSubsystem>() : nullptr;
+	if (!Env || Env->RangePenalty <= 0 || Reach < 1)
+	{
+		return Reach;
+	}
+	return FMath::Max(1, Reach - Env->RangePenalty);
+}
+
+void UCombatEnvironmentSubsystem::OnTeamTurnStart(int32 Team)
+{
+	if (Active != ECombatEnvironment::EvilRain || bInDeployment || EvilRainDamage <= 0.f)
+	{
+		return;
+	}
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// Copia porque el dano puede matar y destruir actores
+	TArray<TWeakObjectPtr<ACharacterBase>> Targets;
+	for (TActorIterator<ACharacterBase> It(World); It; ++It)
+	{
+		if (It->GetTeam() == Team)
+		{
+			Targets.Add(*It);
+		}
+	}
+	for (const TWeakObjectPtr<ACharacterBase>& Weak : Targets)
+	{
+		ACharacterBase* Character = Weak.Get();
+		if (!IsValid(Character) || Character->GetCurrentHealth() <= 0.f)
+		{
+			continue;
+		}
+		const FString Name = Character->GetName();
+		const float HealthBefore = Character->GetCurrentHealth();
+		UEgnisCombatLibrary::ApplyPureDamage(Character, EvilRainDamage);
+		UE_LOG(LogEgnisEnvironment, Log, TEXT("[Entorno] EvilRain: %s recibe %.0f (vida %.0f -> %.0f)%s"),
+			*Name, EvilRainDamage, HealthBefore, IsValid(Character) ? Character->GetCurrentHealth() : 0.f,
+			IsValid(Character) ? TEXT("") : TEXT(" (MUERTO)"));
+	}
+}
+
 void UCombatEnvironmentSubsystem::DumpToLog() const
 {
 	UE_LOG(LogEgnisEnvironment, Log, TEXT("[Entorno] activo=%s (%s), niebla=%d, despliegue=%d, lluvia aplicada=%d"),
 		*UEnum::GetValueAsString(Active), *ActiveName.ToString(), bFogActive, bInDeployment, bEvilRainApplied);
+	UE_LOG(LogEgnisEnvironment, Log, TEXT("[Entorno] penalizacion de rango=%d, dano por turno (Lluvia)=%.0f"), RangePenalty, EvilRainDamage);
 
 	UWorld* World = GetWorld();
 	if (!World)

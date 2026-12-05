@@ -11,6 +11,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Progression/RunModifierSubsystem.h"
 #include "Progression/RunState.h"
+#include "CoreAndSystems/CombatEnvironmentSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisEventActions, Log, All);
 
@@ -366,6 +367,31 @@ bool UEgnisEventActions::ExecuteAction(UObject* WorldContextObject, const FStrin
 			}
 			GLastBuffHero = Heroes.Num() == 1 ? Heroes[0] : NAME_None;
 		}
+	}
+	else if (Command.Equals(TEXT("CombatHazard"), ESearchCase::IgnoreCase) && Tokens.Num() >= 3)
+	{
+		// CombatHazard <Objetivo> <Entorno>=<Valor> [x<Combates>]
+		// Como CombatEnv, pero con valor: Geyser=dano, Fog=rango que se resta, EvilRain=dano por turno.
+		// Objetivo y xN no se usan (un combate de evento es un solo combate y el entorno afecta a todos).
+		UEventCombatSubsystem* EventCombat = GI->GetSubsystem<UEventCombatSubsystem>();
+		if (!EventCombat)
+		{
+			return false;
+		}
+		FString HazardName, HazardValue;
+		if (!Tokens[2].Split(TEXT("="), &HazardName, &HazardValue))
+		{
+			HazardName = Tokens[2];
+		}
+		if (HazardName.IsEmpty())
+		{
+			return false;
+		}
+		if (UCombatEnvironmentSubsystem::ParseEnvironment(FName(*HazardName)) == ECombatEnvironment::Other)
+		{
+			UE_LOG(LogEgnisEventActions, Warning, TEXT("CombatHazard: '%s' no es un entorno con efecto."), *HazardName);
+		}
+		EventCombat->SetEnvironment(FName(*HazardName), HazardValue.IsEmpty() ? -1.f : FCString::Atof(*HazardValue));
 	}
 	else if (Command.Equals(TEXT("StartCombat"), ESearchCase::IgnoreCase)
 		|| Command.Equals(TEXT("OnWin"), ESearchCase::IgnoreCase)

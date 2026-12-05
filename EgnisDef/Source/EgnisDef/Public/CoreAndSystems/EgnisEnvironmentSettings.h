@@ -27,7 +27,7 @@ public:
 	// ===== Niebla =====
 	// Si es true, los enemigos se ocultan durante el despliegue y aparecen al empezar el combate
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Niebla")
-	bool bFogHidesEnemies = true;
+	bool bFogHidesEnemies = false;
 	
 	// ===== Geiser (valores de prueba, NO de balance) =====
 	// Cada cuantas rondas erupcionan (minimo 2). Una ronda = un turno del jugador + uno del enemigo
@@ -53,4 +53,16 @@ public:
 	// Solo si el nivel no define GeyserTiles: cuantos geiseres al azar
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Geiser", meta = (ClampMin = "1"))
 	int32 GeyserDefaultCount = 3;
+	
+	// Niebla: cuanto alcance se resta a cartas de aliados y ataques de enemigos (si el evento no trae valor)
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Niebla", meta = (ClampMin = "0"))
+	int32 FogRangePenalty = 1;
+
+	// Lluvia de corrupcion: dano puro por turno a cada unidad (si el evento no trae valor)
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Lluvia de corrupcion", meta = (ClampMin = "0"))
+	float EvilRainDamagePerTurn = 1.f;
+
+	// Si true, ademas del dano por turno, se aplica la mejora antigua de los enemigos (vida, dano, movimiento)
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Lluvia de corrupcion")
+	bool bEvilRainBuffsEnemies = false;
 };
