@@ -12,6 +12,9 @@
 #include "Progression/RunModifierSubsystem.h"
 #include "Progression/RunState.h"
 #include "CoreAndSystems/CombatEnvironmentSubsystem.h"
+#include "Dialogue/EgnisEventFlagSubsystem.h"
+#include "AssetRegistry/IAssetRegistry.h"
+#include "Characters/HeroDataAsset.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisEventActions, Log, All);
 
@@ -124,6 +127,22 @@ namespace
 			}
 		}
 	}
+	// Todos los héroes del proyecto (assets), estén o no en la run
+	TArray<UHeroDataAsset*> FindAllHeroAssets()
+	{
+		TArray<FAssetData> List;
+		IAssetRegistry::GetChecked().GetAssetsByClass(UHeroDataAsset::StaticClass()->GetClassPathName(), List, true);
+
+		TArray<UHeroDataAsset*> Out;
+		for (const FAssetData& Data : List)
+		{
+			if (UHeroDataAsset* Asset = Cast<UHeroDataAsset>(Data.GetAsset()))
+			{
+				Out.Add(Asset);
+			}
+		}
+		return Out;
+	}
 }
 
 bool UEgnisEventActions::ExecuteAction(UObject* WorldContextObject, const FString& Action)
@@ -206,6 +225,117 @@ bool UEgnisEventActions::ExecuteAction(UObject* WorldContextObject, const FStrin
 	else if (Command.Equals(TEXT("UnlockHero"), ESearchCase::IgnoreCase) && !Arg.IsEmpty())
 	{
 		Run->UnlockHero(FName(*Arg));
+	}
+		else if (Command.Equals(TEXT("AddFlame"), ESearchCase::IgnoreCase))
+	{
+		// Igual que RestoreCampfire: sin pasar del maximo. Sin numero = 1
+		Run->RestoreCampfire(Amount);
+	}
+	else if (Command.Equals(TEXT("RemoveFlame"), ESearchCase::IgnoreCase))
+	{
+		// N veces LoseCampfire. Si la fogata llega a 0 la run termina y se corta el bucle
+		for (int32 Index = 0; Index < FMath::Max(1, Amount); ++Index)
+		{
+			if (Run->LoseCampfire())
+			{
+				break;
+			}
+		}
+	}
+	else if (Command.Equals(TEXT("RemoveBones"), ESearchCase::IgnoreCase))
+	{
+		// Quita como mucho los que haya: un evento no debe fallar por falta de huesos
+		const int32 ToRemove = FMath::Min(FMath::Max(1, Amount), Run->GetBones());
+		if (ToRemove > 0)
+		{
+			Run->SpendBones(ToRemove);
+		}
+	}
+	else if (Command.Equals(TEXT("RemoveCard"), ESearchCase::IgnoreCase))
+	{
+		// RemoveCard [choiceCharacter|randomCharacter] [N]
+		// El mazo es de toda la caravana, no de un heroe: el objetivo no filtra nada.
+		// choiceCharacter: sin pantalla de eleccion, se quita al azar.
+		int32 Count = 1;
+		for (int32 Index = 1; Index < Tokens.Num(); ++Index)
+		{
+			if (Tokens[Index].IsNumeric())
+			{
+				Count = FMath::Max(1, FCString::Atoi(*Tokens[Index]));
+			}
+			else if (Tokens[Index].Equals(TEXT("choiceCharacter"), ESearchCase::IgnoreCase))
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("RemoveCard choiceCharacter: sin UI de eleccion, se quita al azar."));
+			}
+		}
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const int32 NumCards = Run->GetDeckCards().Num();
+			if (NumCards == 0)
+			{
+				break;
+			}
+			Run->RemoveCardFromDeck(FMath::RandRange(0, NumCards - 1));
+		}
+	}
+	else if (Command.Equals(TEXT("AddCharacter"), ESearchCase::IgnoreCase) && !Arg.IsEmpty())
+	{
+		// AddCharacter <HeroId|Nombre>            -> ese heroe (vale "Laksos" o "DA_Laksos")
+		// AddCharacter randomCharacter [N]        -> N heroes que aun no estan en el equipo y que cumplen unlockedX
+		TArray<UHeroDataAsset*> ToAdd;
+		if (Arg.Equals(TEXT("randomCharacter"), ESearchCase::IgnoreCase))
+		{
+			UEgnisEventFlagSubsystem* Flags = GI->GetSubsystem<UEgnisEventFlagSubsystem>();
+			TArray<UHeroDataAsset*> Candidates;
+			for (UHeroDataAsset* Asset : FindAllHeroAssets())
+			{
+				const FName HeroId = URunProgressionSubsystem::GetHeroId(Asset);
+				FHeroRuntimeData InRun;
+				if (Run->GetHeroState(HeroId, InRun) && InRun.bIsUnlocked)
+				{
+					continue; // ya esta en el equipo
+				}
+				const FName UnlockedFlag(*(FString(TEXT("unlocked")) + NormalizeName(HeroId.ToString())));
+				if (!Flags || Flags->GetFlag(UnlockedFlag))
+				{
+					Candidates.Add(Asset);
+				}
+			}
+			const int32 Wanted = Tokens.Num() > 2 ? FMath::Max(1, FCString::Atoi(*Tokens[2])) : 1;
+			for (int32 Pick = 0; Pick < Wanted && Candidates.Num() > 0; ++Pick)
+			{
+				const int32 At = FMath::RandRange(0, Candidates.Num() - 1);
+				ToAdd.Add(Candidates[At]);
+				Candidates.RemoveAtSwap(At);
+			}
+			if (ToAdd.Num() == 0)
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("AddCharacter randomCharacter: no queda ningun heroe fuera del equipo que cumpla unlockedX."));
+				return false;
+			}
+		}
+		else
+		{
+			UHeroDataAsset* Found = nullptr;
+			for (UHeroDataAsset* Asset : FindAllHeroAssets())
+			{
+				if (NormalizeName(Asset->GetName()) == NormalizeName(Arg))
+				{
+					Found = Asset;
+					break;
+				}
+			}
+			if (!Found)
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("AddCharacter: heroe desconocido '%s'."), *Arg);
+				return false;
+			}
+			ToAdd.Add(Found);
+		}
+		for (UHeroDataAsset* Asset : ToAdd)
+		{
+			Run->AddHeroToRun(Asset, true);
+		}
 	}
 	else if (Command.Equals(TEXT("Modifier"), ESearchCase::IgnoreCase) && Tokens.Num() >= 3)
 	{

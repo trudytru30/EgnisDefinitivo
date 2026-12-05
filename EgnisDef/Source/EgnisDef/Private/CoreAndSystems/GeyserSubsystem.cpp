@@ -9,6 +9,9 @@
 #include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
 #include "CoreAndSystems/AudioManager.h"
+#include "Engine/GameInstance.h"
+#include "Map/EventCombatSubsystem.h"
+#include "CoreAndSystems/CombatEnvironmentSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisGeyser, Log, All);
 
@@ -212,6 +215,21 @@ void UGeyserSubsystem::Erupt()
 	if (!Board) return;
 
 	const UEgnisEnvironmentSettings* Settings = GetDefault<UEgnisEnvironmentSettings>();
+	// Si el combate viene de un evento con CombatHazard Geyser=N, ese N manda sobre el ajuste
+	float GeyserDamage = Settings->GeyserDamage;
+	if (const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+	{
+		if (const UEventCombatSubsystem* EventCombat = GI->GetSubsystem<UEventCombatSubsystem>())
+		{
+			if (EventCombat->IsEventCombat()
+				&& UCombatEnvironmentSubsystem::ParseEnvironment(EventCombat->GetEnvironment()) == ECombatEnvironment::Geiser
+				&& EventCombat->GetEnvironmentValue() >= 0.f)
+			{
+				GeyserDamage = EventCombat->GetEnvironmentValue();
+			}
+		}
+	}
+	
 	UE_LOG(LogEgnisGeyser, Log, TEXT("[Geiser] Ronda %d: ERUPCION en %d casilla(s)."), Round, Tiles.Num());
 	UAudioManager::FireTrigger(this, EEgnisAudioTrigger::GeyserErupt);
 
@@ -224,12 +242,12 @@ void UGeyserSubsystem::Erupt()
 
 		const FString Name = Character->GetName();
 		const bool bIsAlly = (Character->GetTeam() == 0);
-		if ((bIsAlly || Settings->bGeyserDamagesEnemies) && Settings->GeyserDamage > 0.f)
+		if ((bIsAlly || Settings->bGeyserDamagesEnemies) && GeyserDamage > 0.f)
 		{
 			const float HealthBefore = Character->GetCurrentHealth();
-			UEgnisCombatLibrary::ApplyPureDamage(Character, Settings->GeyserDamage);
+			UEgnisCombatLibrary::ApplyPureDamage(Character, GeyserDamage);
 			UE_LOG(LogEgnisGeyser, Log, TEXT("[Geiser] %s estaba en (%d,%d): daño puro %.0f, vida %.0f -> %.0f%s"),
-				*Name, Tile.X, Tile.Y, Settings->GeyserDamage, HealthBefore,
+				*Name, Tile.X, Tile.Y, GeyserDamage, HealthBefore,
 				IsValid(Character) ? Character->GetCurrentHealth() : 0.f,
 				IsValid(Character) ? TEXT("") : TEXT(" (MUERTO)"));
 		}
