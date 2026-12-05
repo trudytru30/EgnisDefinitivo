@@ -99,6 +99,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|UI")
 	TSubclassOf<UEgnisDialogueWidget> WidgetClass;
 
+	/** Carpeta donde se buscan las texturas de la columna Illustrations_ID (si el ID no es ya una ruta /Game/...). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|UI")
+	FString IllustrationFolder = TEXT("/Game/Media/Visual/UI/EventIllustrations");
+
 	/** Muestra en pantalla las Actions y Audio_Cue (para depurar). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Debug")
 	bool bPrintActionsOnScreen = true;
@@ -193,6 +197,8 @@ private:
 	FText GetRowText(const FEgnisDialogueRow& Row) const;
 	FText GetSpeakerText(const FEgnisDialogueRow& Row) const;
 	void FireRowEvents(const FEgnisDialogueRow& Row);
+	void ApplyRowIllustration(const FEgnisDialogueRow& Row);
+	UTexture2D* LoadIllustration(FName IllustrationID) const;
 
 	int32 FindRowIndex(FName RowID) const;
 	void CreateTriggerIfNeeded();
@@ -210,6 +216,10 @@ private:
 	FEgnisDialogueLine CurrentLine;
 	TArray<FName> CurrentChoiceTargets;
 	FName CurrentNextRowID;
+	FName CurrentIllustrationID;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> CurrentIllustration;
 	
 	void FinishMapEvent();
 	

@@ -5,6 +5,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/PanelWidget.h"
@@ -124,6 +125,18 @@ void UEgnisDialogueWidget::ShowLine(const FEgnisDialogueLine& Line)
 	if (BodyText)
 	{
 		BodyText->SetText(Line.Text);
+	}
+	if (IllustrationImage)
+	{
+		if (Line.Illustration)
+		{
+			IllustrationImage->SetBrushFromTexture(Line.Illustration);
+			IllustrationImage->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			IllustrationImage->SetVisibility(ESlateVisibility::Collapsed);
+		}
 	}
 
 	NumChoices = Line.Choices.Num();

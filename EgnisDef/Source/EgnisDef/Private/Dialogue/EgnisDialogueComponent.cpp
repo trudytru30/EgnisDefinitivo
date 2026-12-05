@@ -22,6 +22,7 @@
 #include "Misc/Paths.h"
 #include "UObject/UObjectIterator.h"
 #include "CoreAndSystems/AudioManager.h"
+#include "Engine/Texture2D.h"
 #include "Map/MapProgressionSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -359,6 +360,8 @@ void UEgnisDialogueComponent::LoadFromCsv(const FString& Csv, const FString& She
 		Row.Actions = Cell(Line, TEXT("Actions"));
 		Row.TextEN = Cell(Line, TEXT("Text_en"));
 		Row.TextES = Cell(Line, TEXT("Text_es"));
+		const FString Illustration = Cell(Line, TEXT("Illustrations_ID"));
+		Row.IllustrationID = Illustration.IsEmpty() ? NAME_None : FName(*Illustration);
 		Row.SourceSheet = SheetName;
 		if (Row.Type.IsEmpty())
 		{
@@ -620,6 +623,11 @@ void UEgnisDialogueComponent::StartDialogue(FName RowID)
 	}
 
 	const bool bWasActive = bActive;
+	if (!bWasActive)
+	{
+		CurrentIllustrationID = NAME_None;
+		CurrentIllustration = nullptr;
+	}
 	bActive = true;
 	bAlreadyPlayed = true;
 	EnsureWidget();
@@ -829,12 +837,15 @@ void UEgnisDialogueComponent::GatherChoices(const FEgnisDialogueRow& Row, TArray
 void UEgnisDialogueComponent::ShowLine(const FEgnisDialogueRow& Row)
 {
 	FireRowEvents(Row);
+	ApplyRowIllustration(Row);
 
 	TArray<int32> ChoiceIndices;
 	GatherChoices(Row, ChoiceIndices);
 
 	CurrentLine = FEgnisDialogueLine();
 	CurrentLine.RowID = Row.RowID;
+	CurrentLine.IllustrationID = CurrentIllustrationID;
+	CurrentLine.Illustration = CurrentIllustration;
 	CurrentLine.Speaker = GetSpeakerText(Row);
 	CurrentLine.Text = GetRowText(Row);
 	CurrentChoiceTargets.Reset();
@@ -945,7 +956,50 @@ void UEgnisDialogueComponent::SelectChoice(int32 ChoiceIndex)
 	const FEgnisDialogueRow ChoiceRow = Rows[Index];
 	UAudioManager::FireTrigger(this, EEgnisAudioTrigger::DialogueChoice);
 	FireRowEvents(ChoiceRow);
+	ApplyRowIllustration(ChoiceRow);
 	GoTo(ChoiceRow.NextRowID);
+}
+
+void UEgnisDialogueComponent::ApplyRowIllustration(const FEgnisDialogueRow& Row)
+{
+	// Vacío = se mantiene la ilustración que ya hubiera
+	if (Row.IllustrationID.IsNone() || Row.IllustrationID == CurrentIllustrationID)
+	{
+		return;
+	}
+	CurrentIllustrationID = Row.IllustrationID;
+	CurrentIllustration = LoadIllustration(Row.IllustrationID);
+}
+
+UTexture2D* UEgnisDialogueComponent::LoadIllustration(FName IllustrationID) const
+{
+	if (IllustrationID.IsNone())
+	{
+		return nullptr;
+	}
+
+	// Acepta el nombre del asset (T_Event_X) o una ruta completa (/Game/.../T_Event_X)
+	FString Path = IllustrationID.ToString();
+	if (!Path.StartsWith(TEXT("/")))
+	{
+		Path = IllustrationFolder / Path;
+	}
+	if (!Path.Contains(TEXT(".")))
+	{
+		Path += TEXT(".") + FPaths::GetBaseFilename(Path);
+	}
+
+	UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, *Path, nullptr, LOAD_NoWarn);
+	if (!Texture)
+	{
+		const FString Msg = FString::Printf(TEXT("[Dialogos] No se encuentra la ilustracion '%s' (%s)."), *IllustrationID.ToString(), *Path);
+		UE_LOG(LogEgnisDialogue, Warning, TEXT("%s"), *Msg);
+		if (bPrintActionsOnScreen)
+		{
+			EgnisDialogue::ScreenMessage(Msg, FColor::Orange, 6.f);
+		}
+	}
+	return Texture;
 }
 
 void UEgnisDialogueComponent::EndDialogue()
