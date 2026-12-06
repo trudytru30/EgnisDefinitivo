@@ -15,6 +15,8 @@
 #include "Progression/RewardScreenWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "Progression/EgnisRewardSettings.h"
+#include "AbilitySystemComponent.h"
+#include "CoreAndSystems/HealthAttributeSet.h"
 
 UBattleSceneManager::UBattleSceneManager()
 {
@@ -147,11 +149,35 @@ void UBattleSceneManager::StartCombatPhase()
 	
 	ShowHUD();
 	
+	// Vida de la run: cada héroe empieza con la vida con la que acabó su último combate
 	if (URunModifierSubsystem* Mods = GameInstance ? GameInstance->GetSubsystem<URunModifierSubsystem>() : nullptr)
 	{
 		for (const TPair<TWeakObjectPtr<AAlly>, FName>& Deployed : DeployManager->GetDeployedHeroes())
 		{
 			Mods->ApplyToAlly(Deployed.Key.Get(), Deployed.Value);
+		}
+	}
+	if (URunProgressionSubsystem* RunHealth = GameInstance ? GameInstance->GetSubsystem<URunProgressionSubsystem>() : nullptr)
+	{
+		const UEgnisRewardSettings* HealthSettings = GetDefault<UEgnisRewardSettings>();
+		if (RunHealth->IsRunActive() && HealthSettings->bPersistHealthBetweenCombats && DeployManager)
+		{
+			for (const TPair<TWeakObjectPtr<AAlly>, FName>& Deployed : DeployManager->GetDeployedHeroes())
+			{
+				AAlly* Ally = Deployed.Key.Get();
+				UAbilitySystemComponent* HealthASC = Ally ? Ally->GetAbilitySystemComponent() : nullptr;
+				if (!HealthASC) continue;
+
+				float Fraction = RunHealth->GetHeroHealthFraction(Deployed.Value);
+				if (Fraction <= 0.f)
+				{
+					Fraction = HealthSettings->FallenHeroHealthPercent; // cayó en el combate anterior
+				}
+				const float MaxHealth = Ally->GetMaxHealth();
+				const float StartHealth = FMath::Clamp(FMath::RoundToFloat(MaxHealth * Fraction), 1.f, FMath::Max(1.f, MaxHealth));
+				HealthASC->SetNumericAttributeBase(UHealthAttributeSet::GetHealthAttribute(), StartHealth);
+				UE_LOG(LogTemp, Log, TEXT("[Vida] %s empieza con %.0f/%.0f"), *Deployed.Value.ToString(), StartHealth, MaxHealth);
+			}
 		}
 	}
 
@@ -215,6 +241,21 @@ void UBattleSceneManager::OnCombatEnded(bool bPlayerWon)
 
 	if (bRunWasActive)
 	{
+		if (Settings->bPersistHealthBetweenCombats && DeployManager && (bPlayerWon || !Settings->bRestoreHealthOnDefeat))
+		{
+			for (const TPair<TWeakObjectPtr<AAlly>, FName>& Deployed : DeployManager->GetDeployedHeroes())
+			{
+				const AAlly* Ally = Deployed.Key.Get();
+				const bool bFallen = !Ally || Ally->GetCurrentHealth() <= 0.f;
+				const float MaxHealth = Ally ? Ally->GetMaxHealth() : 0.f;
+				float Current = bFallen ? 0.f : Ally->GetCurrentHealth();
+				if (!bFallen && bPlayerWon)
+				{
+					Current = FMath::Min(MaxHealth, Current + MaxHealth * Settings->HealOnVictoryPercent);
+				}
+				Run->SaveHeroHealth(Deployed.Value, Current, MaxHealth);
+			}
+		}
 		//opción de diseño: al perder, heridas a héroes desplegados al azar
 		if (!bPlayerWon && Settings->DefeatWoundRule == EDefeatWoundRule::RandomHeroes)
 		{
