@@ -85,11 +85,13 @@ namespace
 		if (Key.Equals(TEXT("PowerStat"), ESearchCase::IgnoreCase))  { Mod.StatMultipliers.Add(ERunModifierStat::Power, Value); return true; }
 		if (Key.Equals(TEXT("PietyStat"), ESearchCase::IgnoreCase))  { Mod.StatMultipliers.Add(ERunModifierStat::Piety, Value); return true; }
 		if (Key.Equals(TEXT("RangeStat"), ESearchCase::IgnoreCase))  { Mod.StatMultipliers.Add(ERunModifierStat::Range, Value); return true; }
-		if (Key.Equals(TEXT("VelocityStat"), ESearchCase::IgnoreCase) || Key.Equals(TEXT("SpeedStat"), ESearchCase::IgnoreCase) || Key.Equals(TEXT("Movement"), ESearchCase::IgnoreCase))
+		if (Key.Equals(TEXT("VelocityStat"), ESearchCase::IgnoreCase) || Key.Equals(TEXT("SpeedStat"), ESearchCase::IgnoreCase))
 		{
 			Mod.StatMultipliers.Add(ERunModifierStat::Speed, Value);
 			return true;
 		}
+		// Movement=1 suma 1 al movimiento, Movement=-1 le resta 1 (a diferencia de VelocityStat, que multiplica)
+		if (Key.Equals(TEXT("Movement"), ESearchCase::IgnoreCase)) { Mod.StatDeltas.Add(ERunModifierStat::Speed, Value); return true; }
 		if (Key.Equals(TEXT("VitalityStat"), ESearchCase::IgnoreCase)) { Mod.VitalityMultiplier = Value; return true; }
 		if (Key.Equals(TEXT("RandomStat"), ESearchCase::IgnoreCase))   { Mod.RandomStatDelta = Value; return true; }
 		return ParseModifierValue(Key, Value, Mod); // DamageDealt, DamageTaken y las claves de suma de siempre
