@@ -88,9 +88,11 @@ void URunModifierSubsystem::ApplyToAlly(AAlly* Ally, FName HeroId)
 		{
 			const FGameplayAttribute Attribute = ToAttribute(Delta.Key);
 			const float Before = ASC->GetNumericAttributeBase(Attribute);
-			ASC->SetNumericAttributeBase(Attribute, Before + Delta.Value);
+			// El movimiento nunca baja de 1 (como Ralentizado): con 0 la pieza no podría moverse
+			const float After = (Delta.Key == ERunModifierStat::Speed) ? FMath::Max(1.f, Before + Delta.Value) : Before + Delta.Value;
+			ASC->SetNumericAttributeBase(Attribute, After);
 			UE_LOG(LogEgnisModifiers, Log, TEXT("[Modificador] %s: %s %.1f -> %.1f"),
-				*HeroId.ToString(), *Attribute.GetName(), Before, Before + Delta.Value);
+				*HeroId.ToString(), *Attribute.GetName(), Before, After);
 		}
 		
 				// Multiplicadores de stat (Power, Piety, Speed, Range): se redondean al entero

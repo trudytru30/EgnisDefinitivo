@@ -6,6 +6,7 @@
 #include "Progression/EgnisProfileSubsystem.h"    
 #include "Engine/GameInstance.h"                 
 #include "Relics/EgnisRelicSettings.h"
+#include "Characters/HeroClassData.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisRun, Log, All); 
 
@@ -124,6 +125,59 @@ void URunProgressionSubsystem::EndRun(bool bWon)
 
 	UE_LOG(LogEgnisRun, Log, TEXT("[Run] Run terminada: %s"), bWon ? TEXT("VICTORIA") : TEXT("DERROTA"));
 	NotifyChanged();
+}
+
+void URunProgressionSubsystem::SaveHeroHealth(FName HeroId, float Current, float Max)
+{
+	if (FHeroRuntimeData* Hero = PlayerRoster.Find(HeroId))
+	{
+		Hero->CurrentHealth = Current;
+		Hero->HealthFraction = Max > 0.f ? FMath::Clamp(Current / Max, 0.f, 1.f) : (Current > 0.f ? 1.f : 0.f);
+		UE_LOG(LogEgnisRun, Log, TEXT("[Vida] %s guarda %.0f/%.0f (%.0f%%)"),
+			*HeroId.ToString(), Current, Max, Hero->HealthFraction * 100.f);
+		NotifyChanged();
+	}
+}
+
+float URunProgressionSubsystem::GetHeroHealthFraction(FName HeroId) const
+{
+	const FHeroRuntimeData* Hero = PlayerRoster.Find(HeroId);
+	return Hero ? Hero->HealthFraction : 1.f;
+}
+
+float URunProgressionSubsystem::GetHeroMaxHealth(FName HeroId) const
+{
+	const FHeroRuntimeData* Hero = PlayerRoster.Find(HeroId);
+	if (!Hero || !Hero->HeroDataAsset) return 0.f;
+
+	const FHeroClassData* Stats = Hero->HeroDataAsset->HeroStatsRow.GetRow<FHeroClassData>(TEXT("URunProgressionSubsystem::GetHeroMaxHealth"));
+	return Stats ? Stats->Vitality : 0.f;
+}
+
+bool URunProgressionSubsystem::HealHero(FName HeroId, float FlatAmount, float PercentOfMax, bool bFull)
+{
+	FHeroRuntimeData* Hero = PlayerRoster.Find(HeroId);
+	const float Max = GetHeroMaxHealth(HeroId);
+	if (!Hero || Max <= 0.f)
+	{
+		UE_LOG(LogEgnisRun, Warning, TEXT("[Vida] Heal: no se encuentra al heroe %s o no tiene vida maxima."), *HeroId.ToString());
+		return false;
+	}
+
+	if (Hero->HealthFraction <= 0.f && !GetDefault<UEgnisRewardSettings>()->bHealCanReviveFallen)
+	{
+		UE_LOG(LogEgnisRun, Log, TEXT("[Vida] %s esta caido y Heal no puede revivirlo."), *HeroId.ToString());
+		return false;
+	}
+
+	const float Before = Hero->HealthFraction;
+	const float After = bFull ? 1.f : FMath::Clamp(Before + FlatAmount / Max + PercentOfMax, 0.f, 1.f);
+	Hero->HealthFraction = After;
+	Hero->CurrentHealth = After * Max;
+	UE_LOG(LogEgnisRun, Log, TEXT("[Vida] %s curado: %.0f%% -> %.0f%% (%.0f/%.0f)"),
+		*HeroId.ToString(), Before * 100.f, After * 100.f, Hero->CurrentHealth, Max);
+	NotifyChanged();
+	return true;
 }
 
 void URunProgressionSubsystem::ResetRunData()
