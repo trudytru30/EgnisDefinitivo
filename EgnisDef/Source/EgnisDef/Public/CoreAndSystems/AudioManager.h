@@ -183,4 +183,7 @@ private:
 	
 	// Manda el tipo de nodo a MapNodeTypeParameter y a los extra
 	void SendMapNodeType(EMapNodeType NodeType);
+
+	// Manda un valor al parametro de estado de la musica (Map Node Type Parameter) y a los extra
+	void SendMusicStateValue(float Value);
 };
