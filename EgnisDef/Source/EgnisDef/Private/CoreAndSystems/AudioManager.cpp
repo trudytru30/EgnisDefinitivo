@@ -30,6 +30,16 @@ void UAudioManager::PlayTrigger(EEgnisAudioTrigger Trigger, UFMODEvent* Override
 				SetMusicParameter(Rule.Parameter, Rule.Value);
 			}
 		}
+
+		// Victoria y derrota son musica: se manda el valor configurado a Type y AmbienceType (-1 = no hacer nada)
+		if (Trigger == EEgnisAudioTrigger::CombatVictory && AudioData->VictoryMusicValue >= 0)
+		{
+			SendMusicStateValue(static_cast<float>(AudioData->VictoryMusicValue));
+		}
+		else if (Trigger == EEgnisAudioTrigger::CombatDefeat && AudioData->DefeatMusicValue >= 0)
+		{
+			SendMusicStateValue(static_cast<float>(AudioData->DefeatMusicValue));
+		}
 	}
 	
 	// Personaje que provoca el sonido (puede ser nulo): de el salen el pitch y su sonido de ataque propio
@@ -50,10 +60,7 @@ void UAudioManager::PlayTrigger(EEgnisAudioTrigger Trigger, UFMODEvent* Override
 	UFMODEvent* EventToPlay = OverrideEvent;
 	if (!IsValid(EventToPlay) && AudioData)
 	{
-		if (const TObjectPtr<UFMODEvent>* Found = AudioData->TriggerEvents.Find(Trigger))
-		{
-			EventToPlay = Found->Get();
-		}
+		EventToPlay = AudioData->GetTriggerEvent(Trigger);
 	}
 
 	if (IsValid(EventToPlay))
@@ -211,12 +218,16 @@ void UAudioManager::SetMapNodeType(EMapNodeType NodeType)
 
 void UAudioManager::SendMapNodeType(EMapNodeType NodeType)
 {
+	SendMusicStateValue(static_cast<float>(static_cast<int32>(NodeType)));
+}
+
+void UAudioManager::SendMusicStateValue(float Value)
+{
 	if (!AudioData)
 	{
 		return;
 	}
 
-	const float Value = static_cast<float>(static_cast<int32>(NodeType));
 	SetMusicParameter(AudioData->MapNodeTypeParameter, Value);
 	for (const FName& Extra : AudioData->ExtraMapNodeTypeParameters)
 	{
