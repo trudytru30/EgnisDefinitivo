@@ -51,6 +51,33 @@ void UAudioDataAsset::FillMissingTriggers()
 		TriggerEvents.Empty();
 	}
 
+	// Recolocacion: si un momento esta en una tabla que no es la de su seccion (porque se ha cambiado de seccion,
+	// como "Escudo - Se aplica" o "Poco tiempo"), pasa a la correcta sin pisar lo que ya haya elegido alli.
+	using FTriggerMap = TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>>;
+	const TArray<FTriggerMap*> AllMaps = { &BoardUIEvents, &CardEvents, &CombatEvents, &ShieldEvents,
+		&TimerEvents, &MapEvents, &DialogueEvents, &EnvironmentEvents };
+	for (FTriggerMap* Map : AllMaps)
+	{
+		TArray<EEgnisAudioTrigger> Misplaced;
+		for (const TPair<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>>& Pair : *Map)
+		{
+			if (&GetTriggerMap(Pair.Key) != Map)
+			{
+				Misplaced.Add(Pair.Key);
+			}
+		}
+		for (const EEgnisAudioTrigger Key : Misplaced)
+		{
+			const TObjectPtr<UFMODEvent> Value = Map->FindRef(Key);
+			Map->Remove(Key);
+			TObjectPtr<UFMODEvent>& Slot = GetTriggerMap(Key).FindOrAdd(Key);
+			if (!Slot)
+			{
+				Slot = Value;
+			}
+		}
+	}
+
 	// NumEnums() - 1: el ultimo valor es el _MAX que genera Unreal solo, no es un momento real
 	for (int32 i = 0; i < TriggerEnum->NumEnums() - 1; ++i)
 	{
@@ -120,7 +147,6 @@ TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>>& UAudioDataAsset::GetTriggerMap
 	case EEgnisAudioTrigger::CardAttack:
 	case EEgnisAudioTrigger::CardAreaAttack:
 	case EEgnisAudioTrigger::CardHeal:
-	case EEgnisAudioTrigger::CardShield:
 	case EEgnisAudioTrigger::CardMove:
 	case EEgnisAudioTrigger::CardPushPull:
 	case EEgnisAudioTrigger::CardTimeEffect:
@@ -134,7 +160,6 @@ TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>>& UAudioDataAsset::GetTriggerMap
 	case EEgnisAudioTrigger::CombatVictory:
 	case EEgnisAudioTrigger::CombatDefeat:
 	case EEgnisAudioTrigger::EndTurnPressed:
-	case EEgnisAudioTrigger::TimeLow:
 	case EEgnisAudioTrigger::SummonCreated:
 	case EEgnisAudioTrigger::EnemyAttack:
 	case EEgnisAudioTrigger::AllyDamaged:
@@ -143,6 +168,16 @@ TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>>& UAudioDataAsset::GetTriggerMap
 	case EEgnisAudioTrigger::EnemyDied:
 	case EEgnisAudioTrigger::StatusApplied:
 		return CombatEvents;
+
+	case EEgnisAudioTrigger::CardShield:
+	case EEgnisAudioTrigger::ShieldBlocked:
+	case EEgnisAudioTrigger::ShieldBroken:
+		return ShieldEvents;
+
+	case EEgnisAudioTrigger::TimeLow:
+	case EEgnisAudioTrigger::TimerLevelDown:
+	case EEgnisAudioTrigger::TimerLevelUp:
+		return TimerEvents;
 
 	case EEgnisAudioTrigger::MapEntered:
 	case EEgnisAudioTrigger::MapNodeSelected:

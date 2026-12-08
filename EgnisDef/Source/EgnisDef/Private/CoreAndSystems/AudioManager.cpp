@@ -20,6 +20,12 @@ void UAudioManager::PlayTrigger(EEgnisAudioTrigger Trigger, UFMODEvent* Override
 	OnAudioTrigger.Broadcast(Trigger, Context);
 	UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Trigger %s"), *UEnum::GetValueAsString(Trigger));
 
+	// Combate nuevo: el nivel del temporizador se vuelve a medir desde cero (asi no suena "sube de nivel" al empezar)
+	if (Trigger == EEgnisAudioTrigger::CombatStart)
+	{
+		LastTimeLevel = 0;
+	}
+
 	// Reglas de musica: parametros globales de FMOD que cambian cuando ocurre este momento
 	if (AudioData)
 	{
@@ -184,6 +190,21 @@ void UAudioManager::SetTimeRemainingRatio(float Ratio)
 
 	const float Clamped = FMath::Clamp(Ratio, 0.0f, 1.0f);
 	SetMusicParameterIfChanged(AudioData->TimeRemainingParameter, Clamped);
+
+	// Niveles del temporizador: 4 tramos de 25%. Suena un momento cada vez que se cambia de tramo
+	const int32 TimeLevel = FMath::Clamp(FMath::CeilToInt(Clamped * 4.0f), 1, 4);
+	if (LastTimeLevel == 0)
+	{
+		// Primera medida del combate: solo se guarda
+		LastTimeLevel = TimeLevel;
+	}
+	else if (TimeLevel != LastTimeLevel)
+	{
+		const bool bDown = TimeLevel < LastTimeLevel;
+		UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Temporizador nivel %d -> %d"), LastTimeLevel, TimeLevel);
+		LastTimeLevel = TimeLevel;
+		PlayTrigger(bDown ? EEgnisAudioTrigger::TimerLevelDown : EEgnisAudioTrigger::TimerLevelUp);
+	}
 
 	// "Poco tiempo": una vez al bajar del umbral; se rearma si el tiempo vuelve a subir (tiempo extra o combate nuevo)
 	if (AudioData->LowTimeRatio > 0.f)

@@ -119,6 +119,12 @@ void UEgnisAbilityLibrary::GrantShield(ACharacterBase* Source, ACharacterBase* T
 		{
 			Target->StatusComp->AddTimedShield(Amount, 1);
 		}
+
+		// Mismo momento que el escudo de las cartas: suena cada vez que se aplica escudo
+		if (UAudioManager* AM = Target->GetGameInstance()->GetSubsystem<UAudioManager>())
+		{
+			AM->PlayTrigger(EEgnisAudioTrigger::CardShield, nullptr, Source ? Source : Target);
+		}
 	}
 }
 

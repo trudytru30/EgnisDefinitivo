@@ -57,13 +57,21 @@ public:
 	UPROPERTY(EditAnywhere, EditFixedSize, BlueprintReadOnly, Category = "1 Momentos|3 Combate")
 	TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>> CombatEvents;
 
-	UPROPERTY(EditAnywhere, EditFixedSize, BlueprintReadOnly, Category = "1 Momentos|4 Mapa")
+	// Escudos: se aplica (de cualquier origen), bloquea el golpe entero y se rompe
+	UPROPERTY(EditAnywhere, EditFixedSize, BlueprintReadOnly, Category = "1 Momentos|4 Escudos")
+	TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>> ShieldEvents;
+
+	// Temporizador del combate: poco tiempo y cambios de nivel (4 niveles de 25%)
+	UPROPERTY(EditAnywhere, EditFixedSize, BlueprintReadOnly, Category = "1 Momentos|5 Temporizador")
+	TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>> TimerEvents;
+
+	UPROPERTY(EditAnywhere, EditFixedSize, BlueprintReadOnly, Category = "1 Momentos|6 Mapa")
 	TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>> MapEvents;
 
-	UPROPERTY(EditAnywhere, EditFixedSize, BlueprintReadOnly, Category = "1 Momentos|5 Dialogo")
+	UPROPERTY(EditAnywhere, EditFixedSize, BlueprintReadOnly, Category = "1 Momentos|7 Dialogo")
 	TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>> DialogueEvents;
 
-	UPROPERTY(EditAnywhere, EditFixedSize, BlueprintReadOnly, Category = "1 Momentos|6 Entornos")
+	UPROPERTY(EditAnywhere, EditFixedSize, BlueprintReadOnly, Category = "1 Momentos|8 Entornos")
 	TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>> EnvironmentEvents;
 	
 	// Sonido de culto: suena ademas del sonido base de la carta. Una fila por culto.
@@ -85,7 +93,7 @@ public:
 	TMap<FName, TObjectPtr<UFMODEvent>> DialogueCueEvents;
 
 	// Cuando el tiempo restante del combate baja de este valor (0 a 1) suena "Combate - Poco tiempo". 0 = nunca.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "1 Momentos|3 Combate", meta = (ClampMin = "0", ClampMax = "1"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "1 Momentos|5 Temporizador", meta = (ClampMin = "0", ClampMax = "1"))
 	float LowTimeRatio = 0.2f;
 	
 	// Evento de la musica del juego. Se arranca una sola vez y se controla con parametros globales de FMOD.
