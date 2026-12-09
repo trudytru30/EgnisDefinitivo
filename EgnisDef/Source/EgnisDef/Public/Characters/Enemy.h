@@ -68,7 +68,7 @@ public:
 	int32 GetMoveRange() const;
 
 	UFUNCTION(BlueprintPure, Category = "Enemy|Stats")
-	int32 GetAttackRange() const { return AttackRange; }
+	int32 GetAttackRange() const;
 
 	//Behaviour tree
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|AI")

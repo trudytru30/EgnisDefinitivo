@@ -7,6 +7,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "CoreAndSystems/HealthAttributeSet.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisModifiers, Log, All);
 
@@ -48,8 +49,9 @@ void URunModifierSubsystem::HandleRunChanged()
 void URunModifierSubsystem::AddModifier(const FRunModifier& Modifier)
 {
 	const bool bHasEffect = Modifier.StatDeltas.Num() > 0
-		|| !FMath::IsNearlyEqual(Modifier.DamageDealtMultiplier, 1.f)
-		|| !FMath::IsNearlyEqual(Modifier.DamageTakenMultiplier, 1.f);
+		|| Modifier.StatMultipliers.Num() > 0
+		|| !FMath::IsNearlyEqual(Modifier.VitalityMultiplier, 1.f)
+		|| !FMath::IsNearlyZero(Modifier.RandomStatDelta);
 	if (!bHasEffect || Modifier.CombatsLeft <= 0)
 	{
 		return;
@@ -77,7 +79,7 @@ void URunModifierSubsystem::ApplyToAlly(AAlly* Ally, FName HeroId)
 	}
 
 	FVector2D Multipliers(1.0, 1.0);
-	for (const FRunModifier& Mod : Modifiers)
+	for (FRunModifier& Mod : Modifiers)
 	{
 		if (!Mod.HeroId.IsNone() && Mod.HeroId != HeroId) continue;
 		if (Mod.Cult.IsValid() && !Ally->HasCult(Mod.Cult)) continue;
@@ -86,10 +88,52 @@ void URunModifierSubsystem::ApplyToAlly(AAlly* Ally, FName HeroId)
 		{
 			const FGameplayAttribute Attribute = ToAttribute(Delta.Key);
 			const float Before = ASC->GetNumericAttributeBase(Attribute);
-			ASC->SetNumericAttributeBase(Attribute, Before + Delta.Value);
+			// El movimiento nunca baja de 1 (como Ralentizado): con 0 la pieza no podría moverse
+			const float After = (Delta.Key == ERunModifierStat::Speed) ? FMath::Max(1.f, Before + Delta.Value) : Before + Delta.Value;
+			ASC->SetNumericAttributeBase(Attribute, After);
 			UE_LOG(LogEgnisModifiers, Log, TEXT("[Modificador] %s: %s %.1f -> %.1f"),
-				*HeroId.ToString(), *Attribute.GetName(), Before, Before + Delta.Value);
+				*HeroId.ToString(), *Attribute.GetName(), Before, After);
 		}
+		
+				// Multiplicadores de stat (Power, Piety, Speed, Range): se redondean al entero
+		for (const TPair<ERunModifierStat, float>& Mult : Mod.StatMultipliers)
+		{
+			const FGameplayAttribute Attribute = ToAttribute(Mult.Key);
+			const float Before = ASC->GetNumericAttributeBase(Attribute);
+			const float After = FMath::Max(0.f, FMath::RoundToFloat(Before * Mult.Value));
+			ASC->SetNumericAttributeBase(Attribute, After);
+			UE_LOG(LogEgnisModifiers, Log, TEXT("[Modificador] %s: %s %.1f -> %.1f (x%.2f)"),
+				*HeroId.ToString(), *Attribute.GetName(), Before, After, Mult.Value);
+		}
+
+		// Una stat al azar por héroe; la elegida se recuerda para los combates que le queden
+		if (!FMath::IsNearlyZero(Mod.RandomStatDelta))
+		{
+			ERunModifierStat* Rolled = Mod.RolledStats.Find(HeroId);
+			if (!Rolled)
+			{
+				Rolled = &Mod.RolledStats.Add(HeroId, static_cast<ERunModifierStat>(FMath::RandRange(0, 3)));
+			}
+			const FGameplayAttribute Attribute = ToAttribute(*Rolled);
+			const float Before = ASC->GetNumericAttributeBase(Attribute);
+			ASC->SetNumericAttributeBase(Attribute, Before + Mod.RandomStatDelta);
+			UE_LOG(LogEgnisModifiers, Log, TEXT("[Modificador] %s: stat al azar %s %.1f -> %.1f"),
+				*HeroId.ToString(), *Attribute.GetName(), Before, Before + Mod.RandomStatDelta);
+		}
+
+		// Vida máxima (y actual) multiplicada; nunca baja de 1
+		if (!FMath::IsNearlyEqual(Mod.VitalityMultiplier, 1.f))
+		{
+			const FGameplayAttribute MaxAttr = UHealthAttributeSet::GetMaxHealthAttribute();
+			const FGameplayAttribute HealthAttr = UHealthAttributeSet::GetHealthAttribute();
+			const float MaxBefore = ASC->GetNumericAttributeBase(MaxAttr);
+			const float HealthBefore = ASC->GetNumericAttributeBase(HealthAttr);
+			const float MaxAfter = FMath::Max(1.f, FMath::CeilToFloat(MaxBefore * Mod.VitalityMultiplier));
+			ASC->SetNumericAttributeBase(MaxAttr, MaxAfter);
+			ASC->SetNumericAttributeBase(HealthAttr, FMath::Clamp(FMath::CeilToFloat(HealthBefore * Mod.VitalityMultiplier), 1.f, MaxAfter));
+			UE_LOG(LogEgnisModifiers, Log, TEXT("[Modificador] %s: vida maxima %.0f -> %.0f"), *HeroId.ToString(), MaxBefore, MaxAfter);
+		}
+		
 		Multipliers.X *= Mod.DamageDealtMultiplier;
 		Multipliers.Y *= Mod.DamageTakenMultiplier;
 	}

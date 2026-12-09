@@ -160,13 +160,6 @@ bool ALevelMapManager::TryEnterNode(FName NodeID)
     {
         // Un nodo bloqueado no debe gastar la pool
         if (!Progression->IsNodeAccessible(NodeID)) return false;
-        
-        // Musica: tipo, zona y dificultad del nodo elegido quedan como parametros globales para el nivel que se abre
-        if (UAudioManager* AM = GetGameInstance()->GetSubsystem<UAudioManager>())
-        {
-            AM->SetMapState(Selected->Data.Section, Selected->Data.NodeType, Selected->Data.DifficultyLevel);
-            AM->PlayNodeTypeSound(Selected->Data.NodeType);
-        }
 
         UCombatPoolSubsystem* CombatPool = GetGameInstance()->GetSubsystem<UCombatPoolSubsystem>();
         if (!GraphDefinition || !GraphDefinition->GetDefaultCombatScene(Selected->Data.Section, TargetLevel))
@@ -185,6 +178,12 @@ bool ALevelMapManager::TryEnterNode(FName NodeID)
 
     if (bOpenLevelOnSelection && TargetLevel.IsNull()) return false;
     if (!Progression->TryEnterNode(NodeID)) return false;
+    // Musica: tipo, zona y dificultad del nodo elegido quedan como parametros globales para el nivel que se abre
+    if (UAudioManager* AM = GetGameInstance()->GetSubsystem<UAudioManager>())
+    {
+        AM->SetMapState(Selected->Data.Section, Selected->Data.NodeType, Selected->Data.DifficultyLevel);
+        AM->PlayNodeTypeSound(Selected->Data.NodeType);
+    }
     
     if (bOpenLevelOnSelection)
     {

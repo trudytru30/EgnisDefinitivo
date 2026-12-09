@@ -34,6 +34,10 @@ public:
 	// Devuelve solo los héroes que están desbloqueados (para la UI de despliegue)
 	UFUNCTION(BlueprintCallable, Category = "Run|Characters")
 	TArray<FHeroRuntimeData> GetUnlockedHeroes() const;
+	
+	// Todos los héroes del roster (desbloqueados o no). Lo usa AddCharacter de los eventos para elegir un héroe aún bloqueado
+	UFUNCTION(BlueprintCallable, Category = "Run|Characters")
+	TArray<FHeroRuntimeData> GetAllHeroes() const;
 
 	// Desbloquear un personaje específico por su clave FName de la fila
 	//ahora es HeroId (nombre del DataAsset, ej. "DA_Tothüm")no la fila de clase
@@ -43,6 +47,22 @@ public:
 	// Actualizar la vida de un personaje tras un combate
 	UFUNCTION(BlueprintCallable, Category = "Run|Characters")
 	void UpdateHeroHealth(FName HeroId, float NewHealth);
+	
+	// Guarda la vida de un héroe al acabar el combate (Max = su vida máxima en ese combate)
+	UFUNCTION(BlueprintCallable, Category = "Run|Characters")
+	void SaveHeroHealth(FName HeroId, float Current, float Max);
+
+	// Fracción de vida (0-1) con la que empieza su próximo combate. 1 = completa, 0 = cayó
+	UFUNCTION(BlueprintCallable, Category = "Run|Characters")
+	float GetHeroHealthFraction(FName HeroId) const;
+	
+	// Vida máxima base de un héroe fuera de combate (Vitality de su ficha). 0 si no se encuentra
+	float GetHeroMaxHealth(FName HeroId) const;
+
+	// Cura a un héroe de la run (fuera de combate): puntos fijos, fracción de su máxima (0-1) o completa.
+	// Devuelve false si no se pudo (héroe desconocido o caído sin permiso para revivir)
+	UFUNCTION(BlueprintCallable, Category = "Run|Characters")
+	bool HealHero(FName HeroId, float FlatAmount, float PercentOfMax, bool bFull);
 
 	// Sistema de guardado
 

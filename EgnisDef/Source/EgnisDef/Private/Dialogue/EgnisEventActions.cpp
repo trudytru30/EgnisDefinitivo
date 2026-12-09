@@ -1,5 +1,4 @@
 #include "Dialogue/EgnisEventActions.h"
-
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Cards/BaseCard.h"
 #include "Characters/HeroRuntimeData.h"
@@ -12,6 +11,11 @@
 #include "HAL/IConsoleManager.h"
 #include "Progression/RunModifierSubsystem.h"
 #include "Progression/RunState.h"
+#include "CoreAndSystems/CombatEnvironmentSubsystem.h"
+#include "Dialogue/EgnisEventFlagSubsystem.h"
+#include "AssetRegistry/IAssetRegistry.h"
+#include "Characters/HeroDataAsset.h"
+#include "Progression/EgnisRewardSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogEgnisEventActions, Log, All);
 
@@ -41,6 +45,57 @@ namespace
 		if (Key.Equals(TEXT("DamageTaken"), ESearchCase::IgnoreCase)) { Mod.DamageTakenMultiplier = Value; return true; }
 		return false;
 	}
+	
+	// Último héroe elegido por un Buff de un solo héroe: lo usa "previousCharacter" ("mismo personaje que el efecto anterior")
+	FName GLastBuffHero = NAME_None;
+
+	// "DA_Tothüm" -> "tothum": sin prefijo DA_, sin tildes y en minúsculas, para comparar nombres escritos a mano
+	FString NormalizeName(const FString& Name)
+	{
+		FString Out = Name.ToLower();
+		Out.RemoveFromStart(TEXT("da_"));
+		Out.ReplaceInline(TEXT("ü"), TEXT("u")); Out.ReplaceInline(TEXT("é"), TEXT("e")); Out.ReplaceInline(TEXT("á"), TEXT("a"));
+		Out.ReplaceInline(TEXT("í"), TEXT("i")); Out.ReplaceInline(TEXT("ó"), TEXT("o")); Out.ReplaceInline(TEXT("ú"), TEXT("u"));
+		Out.ReplaceInline(TEXT("ñ"), TEXT("n"));
+		return Out;
+	}
+
+	// Busca el HeroId real del roster a partir de "Laksos", "DA_Laksos", "tothum"...
+	FName ResolveHeroId(const URunProgressionSubsystem* Run, const FString& Name)
+	{
+		const FString Wanted = NormalizeName(Name);
+		for (const FHeroRuntimeData& Hero : Run->GetAllHeroes())
+		{
+			if (NormalizeName(Hero.HeroId.ToString()) == Wanted)
+			{
+				return Hero.HeroId;
+			}
+		}
+		return NAME_None;
+	}
+
+	bool IsAllOrNumber(const FString& Token)
+	{
+		return Token.Equals(TEXT("All"), ESearchCase::IgnoreCase) || (Token.Len() > 0 && Token.IsNumeric() && !Token.Contains(TEXT(".")));
+	}
+
+	// Claves del Buff: PowerStat=2 (multiplica), RandomStat=5 (suma a una stat al azar), DamageTaken=1.5 (multiplica)...
+	bool ParseBuffValue(const FString& Key, float Value, FRunModifier& Mod)
+	{
+		if (Key.Equals(TEXT("PowerStat"), ESearchCase::IgnoreCase))  { Mod.StatMultipliers.Add(ERunModifierStat::Power, Value); return true; }
+		if (Key.Equals(TEXT("PietyStat"), ESearchCase::IgnoreCase))  { Mod.StatMultipliers.Add(ERunModifierStat::Piety, Value); return true; }
+		if (Key.Equals(TEXT("RangeStat"), ESearchCase::IgnoreCase))  { Mod.StatMultipliers.Add(ERunModifierStat::Range, Value); return true; }
+		if (Key.Equals(TEXT("VelocityStat"), ESearchCase::IgnoreCase) || Key.Equals(TEXT("SpeedStat"), ESearchCase::IgnoreCase))
+		{
+			Mod.StatMultipliers.Add(ERunModifierStat::Speed, Value);
+			return true;
+		}
+		// Movement=1 suma 1 al movimiento, Movement=-1 le resta 1 (a diferencia de VelocityStat, que multiplica)
+		if (Key.Equals(TEXT("Movement"), ESearchCase::IgnoreCase)) { Mod.StatDeltas.Add(ERunModifierStat::Speed, Value); return true; }
+		if (Key.Equals(TEXT("VitalityStat"), ESearchCase::IgnoreCase)) { Mod.VitalityMultiplier = Value; return true; }
+		if (Key.Equals(TEXT("RandomStat"), ESearchCase::IgnoreCase))   { Mod.RandomStatDelta = Value; return true; }
+		return ParseModifierValue(Key, Value, Mod); // DamageDealt, DamageTaken y las claves de suma de siempre
+	}
 
 	// Cartas de color (sin las versiones Grey, que son el ConvertedCard de otra carta)
 	void GetAllRewardCards(TArray<UBaseCard*>& OutCards)
@@ -69,6 +124,22 @@ namespace
 				OutCards.Add(Card);
 			}
 		}
+	}
+	// Todos los héroes del proyecto (assets), estén o no en la run
+	TArray<UHeroDataAsset*> FindAllHeroAssets()
+	{
+		TArray<FAssetData> List;
+		IAssetRegistry::GetChecked().GetAssetsByClass(UHeroDataAsset::StaticClass()->GetClassPathName(), List, true);
+
+		TArray<UHeroDataAsset*> Out;
+		for (const FAssetData& Data : List)
+		{
+			if (UHeroDataAsset* Asset = Cast<UHeroDataAsset>(Data.GetAsset()))
+			{
+				Out.Add(Asset);
+			}
+		}
+		return Out;
 	}
 }
 
@@ -153,6 +224,117 @@ bool UEgnisEventActions::ExecuteAction(UObject* WorldContextObject, const FStrin
 	{
 		Run->UnlockHero(FName(*Arg));
 	}
+		else if (Command.Equals(TEXT("AddFlame"), ESearchCase::IgnoreCase))
+	{
+		// Igual que RestoreCampfire: sin pasar del maximo. Sin numero = 1
+		Run->RestoreCampfire(Amount);
+	}
+	else if (Command.Equals(TEXT("RemoveFlame"), ESearchCase::IgnoreCase))
+	{
+		// N veces LoseCampfire. Si la fogata llega a 0 la run termina y se corta el bucle
+		for (int32 Index = 0; Index < FMath::Max(1, Amount); ++Index)
+		{
+			if (Run->LoseCampfire())
+			{
+				break;
+			}
+		}
+	}
+	else if (Command.Equals(TEXT("RemoveBones"), ESearchCase::IgnoreCase))
+	{
+		// Quita como mucho los que haya: un evento no debe fallar por falta de huesos
+		const int32 ToRemove = FMath::Min(FMath::Max(1, Amount), Run->GetBones());
+		if (ToRemove > 0)
+		{
+			Run->SpendBones(ToRemove);
+		}
+	}
+	else if (Command.Equals(TEXT("RemoveCard"), ESearchCase::IgnoreCase))
+	{
+		// RemoveCard [choiceCharacter|randomCharacter] [N]
+		// El mazo es de toda la caravana, no de un heroe: el objetivo no filtra nada.
+		// choiceCharacter: sin pantalla de eleccion, se quita al azar.
+		int32 Count = 1;
+		for (int32 Index = 1; Index < Tokens.Num(); ++Index)
+		{
+			if (Tokens[Index].IsNumeric())
+			{
+				Count = FMath::Max(1, FCString::Atoi(*Tokens[Index]));
+			}
+			else if (Tokens[Index].Equals(TEXT("choiceCharacter"), ESearchCase::IgnoreCase))
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("RemoveCard choiceCharacter: sin UI de eleccion, se quita al azar."));
+			}
+		}
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const int32 NumCards = Run->GetDeckCards().Num();
+			if (NumCards == 0)
+			{
+				break;
+			}
+			Run->RemoveCardFromDeck(FMath::RandRange(0, NumCards - 1));
+		}
+	}
+	else if (Command.Equals(TEXT("AddCharacter"), ESearchCase::IgnoreCase) && !Arg.IsEmpty())
+	{
+		// AddCharacter <HeroId|Nombre>            -> ese heroe (vale "Laksos" o "DA_Laksos")
+		// AddCharacter randomCharacter [N]        -> N heroes que aun no estan en el equipo y que cumplen unlockedX
+		TArray<UHeroDataAsset*> ToAdd;
+		if (Arg.Equals(TEXT("randomCharacter"), ESearchCase::IgnoreCase))
+		{
+			UEgnisEventFlagSubsystem* Flags = GI->GetSubsystem<UEgnisEventFlagSubsystem>();
+			TArray<UHeroDataAsset*> Candidates;
+			for (UHeroDataAsset* Asset : FindAllHeroAssets())
+			{
+				const FName HeroId = URunProgressionSubsystem::GetHeroId(Asset);
+				FHeroRuntimeData InRun;
+				if (Run->GetHeroState(HeroId, InRun) && InRun.bIsUnlocked)
+				{
+					continue; // ya esta en el equipo
+				}
+				const FName UnlockedFlag(*(FString(TEXT("unlocked")) + NormalizeName(HeroId.ToString())));
+				if (!Flags || Flags->GetFlag(UnlockedFlag))
+				{
+					Candidates.Add(Asset);
+				}
+			}
+			const int32 Wanted = Tokens.Num() > 2 ? FMath::Max(1, FCString::Atoi(*Tokens[2])) : 1;
+			for (int32 Pick = 0; Pick < Wanted && Candidates.Num() > 0; ++Pick)
+			{
+				const int32 At = FMath::RandRange(0, Candidates.Num() - 1);
+				ToAdd.Add(Candidates[At]);
+				Candidates.RemoveAtSwap(At);
+			}
+			if (ToAdd.Num() == 0)
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("AddCharacter randomCharacter: no queda ningun heroe fuera del equipo que cumpla unlockedX."));
+				return false;
+			}
+		}
+		else
+		{
+			UHeroDataAsset* Found = nullptr;
+			for (UHeroDataAsset* Asset : FindAllHeroAssets())
+			{
+				if (NormalizeName(Asset->GetName()) == NormalizeName(Arg))
+				{
+					Found = Asset;
+					break;
+				}
+			}
+			if (!Found)
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("AddCharacter: heroe desconocido '%s'."), *Arg);
+				return false;
+			}
+			ToAdd.Add(Found);
+		}
+		for (UHeroDataAsset* Asset : ToAdd)
+		{
+			Run->AddHeroToRun(Asset, true);
+		}
+	}
 	else if (Command.Equals(TEXT("Modifier"), ESearchCase::IgnoreCase) && Tokens.Num() >= 3)
 	{
 		// Modifier <Objetivo> <Clave=Valor> [<Clave=Valor>...] x<Combates>
@@ -203,6 +385,246 @@ bool UEgnisEventActions::ExecuteAction(UObject* WorldContextObject, const FStrin
 			return false;
 		}
 		Mods->AddModifier(Mod);
+	}
+	else if ((Command.Equals(TEXT("Buff"), ESearchCase::IgnoreCase) || Command.Equals(TEXT("Debuff"), ESearchCase::IgnoreCase)) && Tokens.Num() >= 3)
+	{
+		// Buff <Objetivo> [N|All] <Clave=Valor>... x<Combates>
+		// Objetivo: all | randomCharacter | randomEgnis/Doru/Mern/Wers | previousCharacter | choiceCharacter | <HeroId>
+		URunModifierSubsystem* Mods = GI->GetSubsystem<URunModifierSubsystem>();
+		if (!Mods)
+		{
+			return false;
+		}
+
+		FRunModifier Template;
+		bool bAnyEffect = false;
+		int32 Index = 2;
+		FString CountToken;
+		if (Index < Tokens.Num() && IsAllOrNumber(Tokens[Index]))
+		{
+			CountToken = Tokens[Index++];
+		}
+		for (; Index < Tokens.Num(); ++Index)
+		{
+			FString Key, Value;
+			if (Tokens[Index].Split(TEXT("="), &Key, &Value))
+			{
+				bAnyEffect |= ParseBuffValue(Key, FCString::Atof(*Value), Template);
+			}
+			else if (Tokens[Index].StartsWith(TEXT("x"), ESearchCase::IgnoreCase))
+			{
+				Template.CombatsLeft = FMath::Max(1, FCString::Atoi(*Tokens[Index].Mid(1)));
+			}
+		}
+		if (!bAnyEffect)
+		{
+			UE_LOG(LogEgnisEventActions, Warning, TEXT("Buff sin ningun efecto valido: '%s'"), *Action);
+			return false;
+		}
+
+		const FString& Target = Tokens[1];
+		const bool bAll = CountToken.Equals(TEXT("All"), ESearchCase::IgnoreCase);
+		const int32 Count = bAll || CountToken.IsEmpty() ? 1 : FMath::Max(1, FCString::Atoi(*CountToken));
+
+		// Héroes que reciben el buff (vacío = un solo modificador general: todos o un culto)
+		TArray<FName> Heroes;
+		if (Target.Equals(TEXT("all"), ESearchCase::IgnoreCase))
+		{
+			// sin filtro: todos los desplegados
+		}
+		else if (Target.Equals(TEXT("randomEgnis"), ESearchCase::IgnoreCase)) { Template.Cult = TAG_Cult_Egnis; }
+		else if (Target.Equals(TEXT("randomDoru"), ESearchCase::IgnoreCase))  { Template.Cult = TAG_Cult_Doru; }
+		else if (Target.Equals(TEXT("randomMern"), ESearchCase::IgnoreCase))  { Template.Cult = TAG_Cult_Mern; }
+		else if (Target.Equals(TEXT("randomWers"), ESearchCase::IgnoreCase))  { Template.Cult = TAG_Cult_Wers; }
+		else if (Target.Equals(TEXT("previousCharacter"), ESearchCase::IgnoreCase))
+		{
+			if (GLastBuffHero.IsNone())
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("Buff previousCharacter: no hay un efecto anterior sobre un heroe."));
+				return false;
+			}
+			Heroes.Add(GLastBuffHero);
+		}
+		else if (Target.Equals(TEXT("randomCharacter"), ESearchCase::IgnoreCase) || Target.Equals(TEXT("choiceCharacter"), ESearchCase::IgnoreCase))
+		{
+			if (Target.Equals(TEXT("choiceCharacter"), ESearchCase::IgnoreCase))
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("Buff choiceCharacter: sin UI de eleccion, se elige al azar."));
+			}
+			TArray<FName> Candidates;
+			for (const FHeroRuntimeData& Hero : Run->GetUnlockedHeroes()) { Candidates.Add(Hero.HeroId); }
+			const int32 Wanted = bAll ? Candidates.Num() : Count;
+			for (int32 Pick = 0; Pick < Wanted && Candidates.Num() > 0; ++Pick)
+			{
+				const int32 At = FMath::RandRange(0, Candidates.Num() - 1);
+				Heroes.Add(Candidates[At]);
+				Candidates.RemoveAtSwap(At);
+			}
+			if (Heroes.Num() == 0)
+			{
+				return false;
+			}
+		}
+		else
+		{
+			const FName HeroId = ResolveHeroId(Run, Target);
+			if (HeroId.IsNone())
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("Buff: objetivo desconocido '%s'."), *Target);
+				return false;
+			}
+			Heroes.Add(HeroId);
+		}
+
+		if (!CountToken.IsEmpty() && !bAll && Template.Cult.IsValid())
+		{
+			UE_LOG(LogEgnisEventActions, Warning, TEXT("Buff %s %s: el culto afecta a todos sus heroes, el numero se ignora."), *Target, *CountToken);
+		}
+
+		if (Heroes.Num() == 0)
+		{
+			Mods->AddModifier(Template);
+		}
+		else
+		{
+			for (const FName& HeroId : Heroes)
+			{
+				FRunModifier ForHero = Template;
+				ForHero.HeroId = HeroId;
+				Mods->AddModifier(ForHero);
+			}
+			GLastBuffHero = Heroes.Num() == 1 ? Heroes[0] : NAME_None;
+		}
+	}
+		else if (Command.Equals(TEXT("Heal"), ESearchCase::IgnoreCase) && Tokens.Num() >= 3)
+	{
+		// Heal <Objetivo> [N|All] <Cantidad>
+		// Cantidad: 20 (puntos de vida) | 25% (de la maxima) | full (completa)
+		// Objetivo: all | randomCharacter | choiceCharacter | previousCharacter | <HeroId>
+		const FString& AmountToken = Tokens.Last();
+		float Flat = 0.f;
+		float Percent = 0.f;
+		bool bFull = false;
+		if (AmountToken.Equals(TEXT("full"), ESearchCase::IgnoreCase))
+		{
+			bFull = true;
+		}
+		else if (AmountToken.EndsWith(TEXT("%")))
+		{
+			Percent = FCString::Atof(*AmountToken.LeftChop(1)) / 100.f;
+		}
+		else if (AmountToken.IsNumeric())
+		{
+			Flat = FCString::Atof(*AmountToken);
+		}
+		if (!bFull && Flat <= 0.f && Percent <= 0.f)
+		{
+			UE_LOG(LogEgnisEventActions, Warning, TEXT("Heal: cantidad no valida '%s' (usa 20, 25%% o full)."), *AmountToken);
+			return false;
+		}
+
+		FString CountToken;
+		if (Tokens.Num() >= 4 && IsAllOrNumber(Tokens[2]))
+		{
+			CountToken = Tokens[2];
+		}
+		const FString& Target = Tokens[1];
+		const bool bAll = Target.Equals(TEXT("all"), ESearchCase::IgnoreCase) || CountToken.Equals(TEXT("All"), ESearchCase::IgnoreCase);
+		const int32 Count = bAll || CountToken.IsEmpty() ? 1 : FMath::Max(1, FCString::Atoi(*CountToken));
+
+		TArray<FName> Heroes;
+		if (Target.Equals(TEXT("all"), ESearchCase::IgnoreCase))
+		{
+			for (const FHeroRuntimeData& Hero : Run->GetUnlockedHeroes()) { Heroes.Add(Hero.HeroId); }
+		}
+		else if (Target.Equals(TEXT("previousCharacter"), ESearchCase::IgnoreCase))
+		{
+			if (GLastBuffHero.IsNone())
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("Heal previousCharacter: no hay un efecto anterior sobre un heroe."));
+				return false;
+			}
+			Heroes.Add(GLastBuffHero);
+		}
+		else if (Target.Equals(TEXT("randomCharacter"), ESearchCase::IgnoreCase) || Target.Equals(TEXT("choiceCharacter"), ESearchCase::IgnoreCase))
+		{
+			if (Target.Equals(TEXT("choiceCharacter"), ESearchCase::IgnoreCase))
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("Heal choiceCharacter: sin UI de eleccion, se elige al azar."));
+			}
+			TArray<FName> Candidates;
+			const UEgnisRewardSettings* HealSettings = GetDefault<UEgnisRewardSettings>();
+			for (const FHeroRuntimeData& Hero : Run->GetUnlockedHeroes())
+			{
+				if (HealSettings->bHealRandomOnlyHurt)
+				{
+					if (Hero.HealthFraction >= 1.f) continue; // a tope de vida
+					if (Hero.HealthFraction <= 0.f && !HealSettings->bHealCanReviveFallen) continue; // caido sin permiso para revivir
+				}
+				Candidates.Add(Hero.HeroId);
+			}
+			if (Candidates.Num() == 0)
+			{
+				UE_LOG(LogEgnisEventActions, Log, TEXT("Heal %s: no hay ningun heroe herido que curar."), *Target);
+				return false;
+			}
+			const int32 Wanted = bAll ? Candidates.Num() : Count;
+			for (int32 Pick = 0; Pick < Wanted && Candidates.Num() > 0; ++Pick)
+			{
+				const int32 At = FMath::RandRange(0, Candidates.Num() - 1);
+				Heroes.Add(Candidates[At]);
+				Candidates.RemoveAtSwap(At);
+			}
+		}
+		else
+		{
+			const FName HeroId = ResolveHeroId(Run, Target);
+			if (HeroId.IsNone())
+			{
+				UE_LOG(LogEgnisEventActions, Warning, TEXT("Heal: objetivo desconocido '%s' (los cultos no se curan, usa un heroe)."), *Target);
+				return false;
+			}
+			Heroes.Add(HeroId);
+		}
+
+		bool bAnyHealed = false;
+		for (const FName& HeroId : Heroes)
+		{
+			bAnyHealed |= Run->HealHero(HeroId, Flat, Percent, bFull);
+		}
+		if (Heroes.Num() == 1)
+		{
+			GLastBuffHero = Heroes[0]; // para que previousCharacter funcione tras un Heal
+		}
+		if (!bAnyHealed)
+		{
+			return false;
+		}
+	}
+	else if (Command.Equals(TEXT("CombatHazard"), ESearchCase::IgnoreCase) && Tokens.Num() >= 3)
+	{
+		// CombatHazard <Objetivo> <Entorno>=<Valor> [x<Combates>]
+		// Como CombatEnv, pero con valor: Geyser=dano, Fog=rango que se resta, EvilRain=dano por turno.
+		// Objetivo y xN no se usan (un combate de evento es un solo combate y el entorno afecta a todos).
+		UEventCombatSubsystem* EventCombat = GI->GetSubsystem<UEventCombatSubsystem>();
+		if (!EventCombat)
+		{
+			return false;
+		}
+		FString HazardName, HazardValue;
+		if (!Tokens[2].Split(TEXT("="), &HazardName, &HazardValue))
+		{
+			HazardName = Tokens[2];
+		}
+		if (HazardName.IsEmpty())
+		{
+			return false;
+		}
+		if (UCombatEnvironmentSubsystem::ParseEnvironment(FName(*HazardName)) == ECombatEnvironment::Other)
+		{
+			UE_LOG(LogEgnisEventActions, Warning, TEXT("CombatHazard: '%s' no es un entorno con efecto."), *HazardName);
+		}
+		EventCombat->SetEnvironment(FName(*HazardName), HazardValue.IsEmpty() ? -1.f : FCString::Atof(*HazardValue));
 	}
 	else if (Command.Equals(TEXT("StartCombat"), ESearchCase::IgnoreCase)
 		|| Command.Equals(TEXT("OnWin"), ESearchCase::IgnoreCase)

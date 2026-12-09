@@ -6,6 +6,7 @@
 #include "EgnisDialogueWidget.generated.h"
 
 class UTextBlock;
+class UImage;
 class UPanelWidget;
 class UButton;
 class UEgnisDialogueComponent;
@@ -68,6 +69,10 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Dialogue")
 	TObjectPtr<UTextBlock> ContinueHint;
+
+	/** Si el WBP tiene un Image con este nombre, muestra la ilustración de la columna Illustrations_ID (se oculta si no hay). */
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Dialogue")
+	TObjectPtr<UImage> IllustrationImage;
 
 protected:
 	virtual void NativeOnInitialized() override;

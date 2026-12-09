@@ -18,6 +18,10 @@ struct FHeroRuntimeData
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Run State")
 	float CurrentHealth = 100.f; // Vida actual durante la run
+	
+	//vida como fracción de la máxima (1 = completa, 0 = cayó en el último combate)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Run State")
+	float HealthFraction = 1.f;
 
 	//
 	//nombre de la ficha del héroe (ej. "DA_Tothüm")

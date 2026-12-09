@@ -34,7 +34,8 @@ enum class EEgnisAudioTrigger : uint8
 	/** Efecto de curacion de una carta. */
 	CardHeal UMETA(DisplayName = "Carta - Curacion"),
 	/** Efecto de escudo de una carta. */
-	CardShield UMETA(DisplayName = "Carta - Escudo"),
+	// TODO: ahora es el momento general "se aplica escudo": suena con las cartas, con los enemigos y con las habilidades (GrantShield). El nombre CardShield se conserva para no perder lo ya asignado
+	CardShield UMETA(DisplayName = "Escudo - Se aplica"),
 	/** Efecto de movimiento de una carta (el personaje que juega la carta se desplaza). */
 	CardMove UMETA(DisplayName = "Carta - Movimiento"),
 	/** Efecto de empujar/atraer: suena cuando el objetivo termina de desplazarse. */
@@ -98,4 +99,14 @@ enum class EEgnisAudioTrigger : uint8
 	GeyserWarning UMETA(DisplayName = "Entorno - Geiser aviso"),
 	GeyserErupt UMETA(DisplayName = "Entorno - Geiser erupciona"),
 	GeyserRetract UMETA(DisplayName = "Entorno - Geiser se retira"),
+
+	/** El temporizador del combate baja de nivel. Hay 4 niveles de 25% (100-75, 75-50, 50-25, 25-0). Suena una vez por cada cambio. */
+	TimerLevelDown UMETA(DisplayName = "Temporizador - Baja de nivel"),
+	/** El temporizador del combate sube de nivel (por ejemplo con una carta que anade tiempo). */
+	TimerLevelUp UMETA(DisplayName = "Temporizador - Sube de nivel"),
+
+	/** El escudo absorbe el golpe entero: el personaje no pierde vida. Tambien si el escudo se queda justo a 0. */
+	ShieldBlocked UMETA(DisplayName = "Escudo - Bloquea el golpe"),
+	/** El escudo se rompe y deja pasar parte del dano: el personaje pierde vida. */
+	ShieldBroken UMETA(DisplayName = "Escudo - Se rompe"),
 };

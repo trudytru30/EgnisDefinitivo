@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "EgnisDialogueTypes.generated.h"
 
+class UTexture2D;
+
 /** Una fila del Excel de diálogos (columnas Row_ID ... Text_es). */
 USTRUCT(BlueprintType)
 struct EGNISDEF_API FEgnisDialogueRow
@@ -43,6 +45,10 @@ struct EGNISDEF_API FEgnisDialogueRow
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dialogue")
 	FString TextES;
 
+	/** Columna Illustrations_ID: nombre de la textura (p. ej. T_Event_GiveBlessing_01). Vacío = no cambia. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dialogue")
+	FName IllustrationID;
+
 	/** Hoja del Excel de la que viene la fila. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dialogue")
 	FString SourceSheet;
@@ -80,6 +86,14 @@ struct EGNISDEF_API FEgnisDialogueLine
 
 	UPROPERTY(BlueprintReadOnly, Category = "Dialogue")
 	TArray<FEgnisDialogueChoice> Choices;
+
+	/** Ilustración vigente: la de la última fila que trajo Illustrations_ID en este diálogo (None si ninguna). */
+	UPROPERTY(BlueprintReadOnly, Category = "Dialogue")
+	FName IllustrationID;
+
+	/** Textura cargada de IllustrationID (nullptr si no hay o no se encuentra). */
+	UPROPERTY(BlueprintReadOnly, Category = "Dialogue")
+	TObjectPtr<UTexture2D> Illustration = nullptr;
 
 	/** true si al pulsar continuar se termina el diálogo. */
 	UPROPERTY(BlueprintReadOnly, Category = "Dialogue")

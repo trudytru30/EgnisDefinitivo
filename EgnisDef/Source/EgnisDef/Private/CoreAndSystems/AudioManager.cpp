@@ -20,6 +20,12 @@ void UAudioManager::PlayTrigger(EEgnisAudioTrigger Trigger, UFMODEvent* Override
 	OnAudioTrigger.Broadcast(Trigger, Context);
 	UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Trigger %s"), *UEnum::GetValueAsString(Trigger));
 
+	// Combate nuevo: el nivel del temporizador se vuelve a medir desde cero (asi no suena "sube de nivel" al empezar)
+	if (Trigger == EEgnisAudioTrigger::CombatStart)
+	{
+		LastTimeLevel = 0;
+	}
+
 	// Reglas de musica: parametros globales de FMOD que cambian cuando ocurre este momento
 	if (AudioData)
 	{
@@ -29,6 +35,16 @@ void UAudioManager::PlayTrigger(EEgnisAudioTrigger Trigger, UFMODEvent* Override
 			{
 				SetMusicParameter(Rule.Parameter, Rule.Value);
 			}
+		}
+
+		// Victoria y derrota son musica: se manda el valor configurado a Type y AmbienceType (-1 = no hacer nada)
+		if (Trigger == EEgnisAudioTrigger::CombatVictory && AudioData->VictoryMusicValue >= 0)
+		{
+			SendMusicStateValue(static_cast<float>(AudioData->VictoryMusicValue));
+		}
+		else if (Trigger == EEgnisAudioTrigger::CombatDefeat && AudioData->DefeatMusicValue >= 0)
+		{
+			SendMusicStateValue(static_cast<float>(AudioData->DefeatMusicValue));
 		}
 	}
 	
@@ -50,10 +66,7 @@ void UAudioManager::PlayTrigger(EEgnisAudioTrigger Trigger, UFMODEvent* Override
 	UFMODEvent* EventToPlay = OverrideEvent;
 	if (!IsValid(EventToPlay) && AudioData)
 	{
-		if (const TObjectPtr<UFMODEvent>* Found = AudioData->TriggerEvents.Find(Trigger))
-		{
-			EventToPlay = Found->Get();
-		}
+		EventToPlay = AudioData->GetTriggerEvent(Trigger);
 	}
 
 	if (IsValid(EventToPlay))
@@ -178,6 +191,21 @@ void UAudioManager::SetTimeRemainingRatio(float Ratio)
 	const float Clamped = FMath::Clamp(Ratio, 0.0f, 1.0f);
 	SetMusicParameterIfChanged(AudioData->TimeRemainingParameter, Clamped);
 
+	// Niveles del temporizador: 4 tramos de 25%. Suena un momento cada vez que se cambia de tramo
+	const int32 TimeLevel = FMath::Clamp(FMath::CeilToInt(Clamped * 4.0f), 1, 4);
+	if (LastTimeLevel == 0)
+	{
+		// Primera medida del combate: solo se guarda
+		LastTimeLevel = TimeLevel;
+	}
+	else if (TimeLevel != LastTimeLevel)
+	{
+		const bool bDown = TimeLevel < LastTimeLevel;
+		UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Temporizador nivel %d -> %d"), LastTimeLevel, TimeLevel);
+		LastTimeLevel = TimeLevel;
+		PlayTrigger(bDown ? EEgnisAudioTrigger::TimerLevelDown : EEgnisAudioTrigger::TimerLevelUp);
+	}
+
 	// "Poco tiempo": una vez al bajar del umbral; se rearma si el tiempo vuelve a subir (tiempo extra o combate nuevo)
 	if (AudioData->LowTimeRatio > 0.f)
 	{
@@ -211,12 +239,16 @@ void UAudioManager::SetMapNodeType(EMapNodeType NodeType)
 
 void UAudioManager::SendMapNodeType(EMapNodeType NodeType)
 {
+	SendMusicStateValue(static_cast<float>(static_cast<int32>(NodeType)));
+}
+
+void UAudioManager::SendMusicStateValue(float Value)
+{
 	if (!AudioData)
 	{
 		return;
 	}
 
-	const float Value = static_cast<float>(static_cast<int32>(NodeType));
 	SetMusicParameter(AudioData->MapNodeTypeParameter, Value);
 	for (const FName& Extra : AudioData->ExtraMapNodeTypeParameters)
 	{

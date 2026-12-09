@@ -299,6 +299,12 @@ float UEnemyCombatLibrary::EnemyShield(AEnemy* Caster, ACharacterBase* Receiver)
 		return 0.f;
 	}
 
+	// Mismo momento que el escudo de las cartas: suena cada vez que se aplica escudo, sea de quien sea
+	if (UAudioManager* AM = Caster->GetGameInstance()->GetSubsystem<UAudioManager>())
+	{
+		AM->PlayTrigger(EEgnisAudioTrigger::CardShield, nullptr, Caster);
+	}
+
 	UE_LOG(LogTemp, Log, TEXT("[EnemyCombat] %s da %.0f de escudo a %s (escudo total %.0f)."),
 		*Caster->GetName(), Amount, *Receiver->GetName(), Receiver->GetCurrentShield());
 

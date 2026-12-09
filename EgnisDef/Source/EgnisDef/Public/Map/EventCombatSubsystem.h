@@ -21,7 +21,7 @@ public:
 	void RequestCombat(FName LevelKey);
 	void AddWinAction(const FString& Action);
 	void AddLoseAction(const FString& Action);
-	void SetEnvironment(FName Environment);
+	void SetEnvironment(FName Environment, float Value = -1.f);
 
 	/** Fin del dialogo: si hay combate pedido, lo pasa a "en curso" para este nodo y devuelve su clave de nivel. Si no hay, descarta lo preparado. */
 	bool ConsumeCombatRequest(FName NodeID, FName& OutLevelKey);
@@ -32,6 +32,10 @@ public:
 	/** Entorno del combate actual ("Geiser", "Fog", "EvilRain"...). None si no hay. Para que el combate lo lea. */
 	UFUNCTION(BlueprintPure, Category = "Map|Events")
 	FName GetEnvironment() const { return Environment; }
+	
+	/** Valor que acompana al entorno (CombatHazard Fog=1 -> 1). Negativo = sin valor. */
+	UFUNCTION(BlueprintPure, Category = "Map|Events")
+	float GetEnvironmentValue() const { return EnvironmentValue; }
 
 	/** True si el combate que se juega ahora viene de un evento. */
 	UFUNCTION(BlueprintPure, Category = "Map|Events")
@@ -50,6 +54,7 @@ private:
 	bool bInCombat = false;
 	FName LevelKey;
 	FName Environment;
+	float EnvironmentValue = -1.f;
 	FName CombatNodeID;
 	TArray<FString> WinActions;
 	TArray<FString> LoseActions;

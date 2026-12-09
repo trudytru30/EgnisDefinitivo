@@ -11,6 +11,7 @@
 #include "Characters/EnemyCombatLibrary.h"
 #include "Components/StatusEffectComponent.h"
 #include "FMODEvent.h"
+#include "CoreAndSystems/CombatEnvironmentSubsystem.h"
 
 AEnemy::AEnemy()
 {
@@ -114,6 +115,11 @@ void AEnemy::TickBoardMove(float DeltaTime)
 int32 AEnemy::GetMoveRange() const
 {
 	return UEgnisCombatLibrary::GetSlowedRange(this, MoveRange + EnvMoveRangeBonus);
+}
+
+int32 AEnemy::GetAttackRange() const
+{
+	return UCombatEnvironmentSubsystem::ApplyRangePenalty(this, AttackRange);
 }
 
 void AEnemy::MoveTowardClosesPlayer()

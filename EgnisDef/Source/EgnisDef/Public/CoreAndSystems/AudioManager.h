@@ -163,6 +163,9 @@ private:
 
 	// True si "Poco tiempo" ya ha sonado en este combate (se reinicia al subir el tiempo por encima del umbral)
 	bool bLowTimeFired = false;
+
+	// Ultimo nivel del temporizador (4 = 100-75%, 3 = 75-50%, 2 = 50-25%, 1 = 25-0%). 0 = aun sin medir en este combate
+	int32 LastTimeLevel = 0;
 	
 	UPROPERTY()
 	TObjectPtr<UAudioDataAsset> AudioData;
@@ -183,4 +186,7 @@ private:
 	
 	// Manda el tipo de nodo a MapNodeTypeParameter y a los extra
 	void SendMapNodeType(EMapNodeType NodeType);
+
+	// Manda un valor al parametro de estado de la musica (Map Node Type Parameter) y a los extra
+	void SendMusicStateValue(float Value);
 };

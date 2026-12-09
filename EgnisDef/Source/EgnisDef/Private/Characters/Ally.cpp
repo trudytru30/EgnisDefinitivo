@@ -17,6 +17,7 @@
 #include "CoreAndSystems/RunProgressionSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "FMODEvent.h"
+#include "CoreAndSystems/CombatEnvironmentSubsystem.h"
 
 AAlly::AAlly()
 {
@@ -292,7 +293,7 @@ int32 AAlly::GetEffectiveRange(const UBaseCard* Card) const
 	{
 		return 0;
 	}
-	return Card->GetRange() + GetCharacterRange() + Card->GetExtraRange(this);
+	return UCombatEnvironmentSubsystem::ApplyRangePenalty(this, Card->GetRange() + GetCharacterRange() + Card->GetExtraRange(this));
 }
 
 bool AAlly::HasArchetypeColor(EColorType Color) const

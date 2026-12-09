@@ -86,6 +86,33 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Derrota", meta = (ClampMin = "0", EditCondition = "DefeatWoundRule == EDefeatWoundRule::RandomHeroes"))
 	int32 RandomWoundsMax = 4;
 
+	//Vida entre combates (editable por diseño)
+
+	//Si es false, cada combate empieza con la vida completa (como antes)
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Vida")
+	bool bPersistHealthBetweenCombats = true;
+
+	//Vida con la que vuelve un héroe que cayó en el combate anterior, como fracción de su máxima (0 = 1 de vida)
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Vida", meta = (ClampMin = "0", ClampMax = "1", EditCondition = "bPersistHealthBetweenCombats"))
+	float FallenHeroHealthPercent = 0.f;
+	
+	//Si es true, al perder el combate la vida de todos vuelve a la que tenían al empezarlo (reintentar no castiga la vida; las heridas y la llama sí)
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Vida", meta = (EditCondition = "bPersistHealthBetweenCombats"))
+	bool bRestoreHealthOnDefeat = true;
+
+	//Vida que recuperan los héroes vivos al ganar un combate, como fracción de su máxima (0 = nada)
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Vida", meta = (ClampMin = "0", ClampMax = "1", EditCondition = "bPersistHealthBetweenCombats"))
+	float HealOnVictoryPercent = 0.f;
+	
+	//Si es true, la acción Heal también puede curar a un héroe caído y hacerlo volver
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Vida", meta = (EditCondition = "bPersistHealthBetweenCombats"))
+	bool bHealCanReviveFallen = true;
+	
+	//Si es true, Heal con randomCharacter (y choiceCharacter mientras no haya UI) solo elige entre héroes que han perdido vida
+	//(los caídos cuentan solo si bHealCanReviveFallen está activo)
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Vida", meta = (EditCondition = "bPersistHealthBetweenCombats"))
+	bool bHealRandomOnlyHurt = true;
+	
 	//Huesos: base al azar entre minimo y maximo
 
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Huesos", meta = (ClampMin = "0"))
