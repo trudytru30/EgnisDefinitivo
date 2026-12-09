@@ -5,6 +5,7 @@
 #include "CoreAndSystems/LevelDataAsset.h"
 #include "HeroClassesImporter.h"
 #include "EnemyStatsImporter.h"
+#include "CardValuesImporter.h"
 #include "EgnisBlockoutImporter.h"
 
 #define LOCTEXT_NAMESPACE "FEgnisEditorModule"
@@ -100,6 +101,13 @@ void FEgnisEditorModule::FillMenu(FMenuBuilder& MenuBuilder)
         FText::FromString("Imports enemy stats from Google Sheets into DT_EnemyStats"),
         FSlateIcon(),
         FUIAction(FExecuteAction::CreateStatic(&UEnemyStatsImporter::SyncFromGoogleSheets))
+    );
+
+    MenuBuilder.AddMenuEntry(
+        FText::FromString("Import Card Values"),
+        FText::FromString("Imports card damage multipliers and costs from Google Sheets into the card data assets"),
+        FSlateIcon(),
+        FUIAction(FExecuteAction::CreateStatic(&UCardValuesImporter::SyncFromGoogleSheets))
     );
 
     MenuBuilder.AddMenuSeparator();
