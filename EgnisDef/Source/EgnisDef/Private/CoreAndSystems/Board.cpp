@@ -15,6 +15,23 @@
 #include "Engine/GameInstance.h"
 #include "Map/PendingCombatSubsystem.h"
 
+namespace
+{
+	const FName AutoTileComponentTag(TEXT("AutoTile"));
+
+	void SetupFloorComponent(UInstancedStaticMeshComponent* Floor)
+	{
+		Floor->SetMobility(EComponentMobility::Movable);
+		Floor->SetCanEverAffectNavigation(false);
+		
+		Floor->SetCollisionProfileName(UCollisionProfile::CustomCollisionProfileName);
+		Floor->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		Floor->SetCollisionObjectType(ECC_WorldStatic);
+		Floor->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Floor->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	}
+}
+
 void ABoard::GenerateBoard()
 {
 	ClearGeneratedBoard();
@@ -53,6 +70,8 @@ void ABoard::GenerateBoard()
 	
 	if (TileSet)
 	{
+		SpawnBigObstacles();
+
 		for (int32 Y = 0; Y < BoardSizeY; ++Y)
 		{
 			for (int32 X = 0; X < BoardSizeX; ++X)
@@ -60,6 +79,10 @@ void ABoard::GenerateBoard()
 				const FTileCoord Coord(X, Y);
 				const ETileType Type = GetTileType(Coord);
 				const FTileTypeDefinition* Definition = TileSet->FindDefinition(Type);
+				if (Type == ETileType::BigObstacle && Cast<AObstacleBase>(GetTileOccupant(Coord)))
+				{
+					continue;
+				}
 				if (Type != ETileType::Void && Definition && Definition->ActorOnTop)
 				{
 					SpawnActorOnTile(Coord, *Definition);
@@ -87,6 +110,7 @@ int32 ABoard::BuildFloor()
 			Floor.Value->ClearInstances();
 		}
 	}
+	ClearAutoTiles();
 
 	if (!CurrentLevelData || !TileSet)
 	{
@@ -122,7 +146,8 @@ int32 ABoard::BuildFloor()
 		for (int32 X = 0; X < BoardSizeX; ++X)
 		{
 			const ETileType Type = GetTileType(FTileCoord(X, Y));
-			if (Type == ETileType::Void)
+			ETileType AutoTileType;
+			if (Type == ETileType::Void || TileSet->FindAutoTileType(Type, AutoTileType))
 			{
 				continue;
 			}
@@ -137,7 +162,101 @@ int32 ABoard::BuildFloor()
 			FloorComponent->AddInstance(FTransform(FVector((X + 0.5f) * TileSize, (Y + 0.5f) * TileSize, 0.f)));
 		}
 	}
+	BuildAutoTiles();
 	return TilesWithoutFloor;
+}
+
+void ABoard::ClearAutoTiles()
+{
+	// Por etiqueta: al jugar en el editor el tablero se copia ya con las piezas de la vista previa
+	TInlineComponentArray<UInstancedStaticMeshComponent*> Components(this);
+	for (UInstancedStaticMeshComponent* Component : Components)
+	{
+		if (Component && Component->ComponentHasTag(AutoTileComponentTag))
+		{
+			Component->DestroyComponent();
+		}
+	}
+}
+
+void ABoard::BuildAutoTiles()
+{
+	TMap<const FAutoTilePiece*, UInstancedStaticMeshComponent*> Components;
+
+	for (int32 Y = 0; Y < BoardSizeY; ++Y)
+	{
+		for (int32 X = 0; X < BoardSizeX; ++X)
+		{
+			ETileType PieceOwner;
+			if (!TileSet->FindAutoTileType(GetTileType(FTileCoord(X, Y)), PieceOwner))
+			{
+				continue;
+			}
+
+			const FAutoTileDefinition& AutoTile = TileSet->FindDefinition(PieceOwner)->AutoTile;
+			const auto Connects = [&](int32 DX, int32 DY)
+			{
+				const FTileCoord Neighbor(X + DX, Y + DY);
+				return IsInside(Neighbor) ? TileSet->DoesAutoTileConnect(PieceOwner, GetTileType(Neighbor)) : AutoTile.bContinuesOutsideBoard;
+			};
+
+			for (int32 Quarter = 0; Quarter < 4; ++Quarter)
+			{
+				const FIntPoint Direction = FAutoTileDefinition::GetQuarterDirection(Quarter);
+				EAutoTilePiece PieceType;
+				float Yaw = 0.f;
+				FAutoTileDefinition::ResolveQuarter(Quarter, Connects(Direction.X, 0), Connects(0, Direction.Y),
+					Connects(Direction.X, Direction.Y), PieceType, Yaw);
+
+				const FAutoTilePiece& Piece = AutoTile.GetPiece(PieceType);
+				UInstancedStaticMeshComponent*& Component = Components.FindOrAdd(&Piece);
+				if (!Component)
+				{
+					Component = NewObject<UInstancedStaticMeshComponent>(this, NAME_None, RF_Transient);
+					Component->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+					Component->ComponentTags.Add(AutoTileComponentTag);
+					Component->SetupAttachment(Corner00);
+					SetupFloorComponent(Component);
+					Component->SetStaticMesh(Piece.Mesh);
+					if (Piece.Material)
+					{
+						Component->SetMaterial(0, Piece.Material);
+					}
+					Component->RegisterComponent();
+				}
+
+				const float Scale = TileSize * 0.5f / FMath::Max(AutoTile.PieceSize, 1.f);
+				const FVector Location((X + 0.5f + Direction.X * 0.25f) * TileSize, (Y + 0.5f + Direction.Y * 0.25f) * TileSize, AutoTile.HeightOffset);
+				Component->AddInstance(FTransform(FRotator(0.f, Yaw + Piece.ExtraYaw, 0.f), Location, FVector(Scale, Scale, 1.f)));
+			}
+		}
+	}
+}
+
+void ABoard::SpawnBigObstacles()
+{
+	int32 UnmatchedTiles = 0;
+	for (const FBigObstaclePlacement& Placement : TileSet->FindBigObstacles(*CurrentLevelData, UnmatchedTiles))
+	{
+		const FTransform SpawnTransform(FRotator(0.f, 90.f * Placement.QuarterTurns, 0.f), TileToWorldCenter(Placement.Tiles[0]));
+		AObstacleBase* Obstacle = GetWorld()->SpawnActorDeferred<AObstacleBase>(Placement.Obstacle, SpawnTransform, this, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (Obstacle)
+		{
+			// El propio obstáculo ocupa todas sus casillas y se coloca en el centro al empezar
+			Obstacle->CurrentTile = Placement.Tiles[0];
+			Obstacle->BigObstacleTiles = Placement.Tiles;
+			Obstacle->FinishSpawning(SpawnTransform);
+			SpawnedTileActors.Add(Obstacle);
+		}
+	}
+
+	const FTileTypeDefinition* Definition = TileSet->FindDefinition(ETileType::BigObstacle);
+	if (UnmatchedTiles > 0 && (!Definition || !Definition->ActorOnTop))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Board]: %d casillas BigObstacle de %s no encajan en ninguna forma del Tile Set %s: se quedan vacías"),
+			UnmatchedTiles, *CurrentLevelData->GetName(), *TileSet->GetName());
+	}
 }
 
 void ABoard::SpawnActorOnTile(const FTileCoord& Tile, const FTileTypeDefinition& Definition)
@@ -333,14 +452,7 @@ ABoard::ABoard()
 		const FName ComponentName(*FString::Printf(TEXT("Floor_%s"), *TileTypeEnum->GetNameStringByIndex(Index)));
 		UInstancedStaticMeshComponent* Floor = CreateDefaultSubobject<UInstancedStaticMeshComponent>(ComponentName);
 		Floor->SetupAttachment(Corner00);
-		Floor->SetMobility(EComponentMobility::Movable);
-		Floor->SetCanEverAffectNavigation(false);
-		
-		Floor->SetCollisionProfileName(UCollisionProfile::CustomCollisionProfileName);
-		Floor->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-		Floor->SetCollisionObjectType(ECC_WorldStatic);
-		Floor->SetCollisionResponseToAllChannels(ECR_Ignore);
-		Floor->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+		SetupFloorComponent(Floor);
 
 		FloorComponents.Add(Type, Floor);
 	}

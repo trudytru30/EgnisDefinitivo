@@ -11,16 +11,19 @@ AExplosiveObstacle::AExplosiveObstacle()
 TArray<FTileCoord> AExplosiveObstacle::GetExplosionTiles() const
 {
 	TArray<FTileCoord> Tiles;
-	for (int32 DX = -ExplosionRadius; DX <= ExplosionRadius; ++DX)
+	for (const FTileCoord& Origin : GetOccupiedTiles())
 	{
-		const int32 Rest = ExplosionRadius - FMath::Abs(DX);
-		for (int32 DY = -Rest; DY <= Rest; ++DY)
+		for (int32 DX = -ExplosionRadius; DX <= ExplosionRadius; ++DX)
 		{
-			if (DX == 0 && DY == 0) continue;
-			const FTileCoord Tile(CurrentTile.X + DX, CurrentTile.Y + DY);
-			if (!Board || Board->IsInside(Tile))
+			const int32 Rest = ExplosionRadius - FMath::Abs(DX);
+			for (int32 DY = -Rest; DY <= Rest; ++DY)
 			{
-				Tiles.Add(Tile);
+				const FTileCoord Tile(Origin.X + DX, Origin.Y + DY);
+				if (GetClosestTile(Tile) == Tile) continue;
+				if (!Board || Board->IsInside(Tile))
+				{
+					Tiles.AddUnique(Tile);
+				}
 			}
 		}
 	}
@@ -48,7 +51,7 @@ void AExplosiveObstacle::HandleDestroyed()
 			{
 				if (bDamagesObstacles && Obstacle->bDestructible)
 				{
-					HitObstacles.Add(Obstacle);
+					HitObstacles.AddUnique(Obstacle);
 				}
 			}
 		}

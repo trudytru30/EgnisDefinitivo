@@ -364,6 +364,12 @@ bool ABoardPlayerController::ResolveCardTargetUnderCursor(ACharacterBase*& OutTa
         if (Obstacle && Obstacle->bDestructible && PendingCard && PendingCard->CanTargetObstacle())
         {
             OutTargetLocation = Obstacle->GetActorLocation();
+            if (PendingSource && PendingSource->Board)
+            {
+                const FVector TileCenter = PendingSource->Board->TileToWorldCenter(Obstacle->GetClosestTile(PendingSource->CurrentTile));
+                OutTargetLocation.X = TileCenter.X;
+                OutTargetLocation.Y = TileCenter.Y;
+            }
         } 
         else
         {

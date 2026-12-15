@@ -19,6 +19,7 @@ enum class ETileType : uint8
 	Ice                   UMETA(DisplayName = "Ice"),
 	Fog                   UMETA(DisplayName = "Fog"),
 	Limited               UMETA(DisplayName = "Limited"),
+	BigObstacle           UMETA(DisplayName = "BigObstacle"),
 };
 
 USTRUCT(BlueprintType)
@@ -71,6 +72,7 @@ struct FTileTypeDefinition;
 class UTileSetDataAsset;
 class UInstancedStaticMeshComponent;
 struct FEnemySpawnInfo;
+struct FBigObstaclePlacement;
 
 UCLASS()
 class EGNISDEF_API ABoard : public AActor{
@@ -207,9 +209,14 @@ private:
 	void SyncSizeFromLevelData();
 	void ClearGeneratedBoard();
 	void SpawnActorOnTile(const FTileCoord& Tile, const FTileTypeDefinition& Definition);
+	void SpawnBigObstacles();
 	void SpawnEnemy(const FEnemySpawnInfo& EnemyInfo);
 	
 	int32 BuildFloor();
+
+	// Pone las piezas de centro, lado y esquina de las casillas con Auto Tile
+	void BuildAutoTiles();
+	void ClearAutoTiles();
 
 	TMap<FTileCoord, TWeakObjectPtr<AActor>> OccupiedBy;
 	TSet<FTileCoord> BlockedTiles;
