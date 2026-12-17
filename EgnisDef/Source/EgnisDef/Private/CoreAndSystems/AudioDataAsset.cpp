@@ -125,6 +125,21 @@ void UAudioDataAsset::FillMissingTriggers()
 			{
 				NodeTypeEvents.Add(NodeType, nullptr);
 			}
+
+			// Valor de musica de cada tipo de nodo: Combate y Jefe = 1 (Combat), Evento = 2 (Event), el resto sin cambio (-1)
+			if (!NodeTypeMusicValues.Contains(NodeType))
+			{
+				int32 DefaultValue = -1;
+				if (NodeType == EMapNodeType::Combat || NodeType == EMapNodeType::Boss)
+				{
+					DefaultValue = 1;
+				}
+				else if (NodeType == EMapNodeType::Event)
+				{
+					DefaultValue = 2;
+				}
+				NodeTypeMusicValues.Add(NodeType, DefaultValue);
+			}
 		}
 	}
 }

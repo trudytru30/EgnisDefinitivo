@@ -100,6 +100,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "3 Musica")
 	TObjectPtr<UFMODEvent> MusicEvent;
 
+	// Evento del ambiente (por ejemplo Ambience_Zones). Se arranca una sola vez, junto a la musica, y se controla
+	// con parametros globales de FMOD (MapZone y TimeRemaining). Vacio = no suena ambiente.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "3 Musica")
+	TObjectPtr<UFMODEvent> AmbienceEvent;
+
 	// Cambios de parametros globales de FMOD que ocurren al lanzarse un momento (ver EEgnisAudioTrigger).
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "3 Musica")
 	TArray<FEgnisMusicParameterRule> MusicRules;
@@ -150,6 +155,12 @@ public:
 	// Otros parametros globales que reciben el mismo valor que MapNodeTypeParameter (por ejemplo, si FMOD usa dos parametros a la vez)
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "3 Musica|Mapa")
 	TArray<FName> ExtraMapNodeTypeParameters;
+
+	// Valor que se manda a Map Node Type Parameter (y a los extra) al elegir cada tipo de nodo en el mapa.
+	// -1 = no se manda nada y la musica se queda como esta. Con el FMOD actual, MusicState: 0 Map, 1 Combat, 2 Event.
+	// Las filas se crean solas: Combate y Jefe = 1, Evento = 2 y el resto -1.
+	UPROPERTY(EditAnywhere, EditFixedSize, BlueprintReadOnly, Category = "3 Musica|Mapa")
+	TMap<EMapNodeType, int32> NodeTypeMusicValues;
 
 	// Dificultad (numero) del nodo elegido
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "3 Musica|Mapa")
