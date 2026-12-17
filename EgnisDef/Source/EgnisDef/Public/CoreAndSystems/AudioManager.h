@@ -176,6 +176,12 @@ private:
 	// Instancia del evento de musica que esta sonando (vacia si no suena). Puntero compartido para no tener
 	// que incluir los headers de FMOD en este header.
 	TSharedPtr<FFMODEventInstance> FMODMusicInstance;
+
+	// Instancia del evento de ambiente (vacia si no suena)
+	TSharedPtr<FFMODEventInstance> FMODAmbienceInstance;
+
+	// Arranca el ambiente si no suena ya. Lo llama StartFMODMusic
+	void StartFMODAmbience();
 	
 	// Ultimo valor enviado a cada parametro global (para no repetir envios)
 	TMap<FName, float> LastMusicParameterValues;
