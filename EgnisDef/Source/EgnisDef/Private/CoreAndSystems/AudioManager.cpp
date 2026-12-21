@@ -8,6 +8,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 
 void UAudioManager::SetAudioData(UAudioDataAsset* Data)
 {
@@ -206,6 +207,33 @@ void UAudioManager::SetUnitsAlive(int32 Allies, int32 Enemies)
 	}
 }
 
+void UAudioManager::PlayCardDrawSounds(int32 Count)
+{
+	if (Count <= 0)
+	{
+		return;
+	}
+
+	PlayTrigger(EEgnisAudioTrigger::CardDraw);
+
+	const float Stagger = AudioData ? AudioData->DrawCardStagger : 0.0f;
+	UGameInstance* GI = GetGameInstance();
+	for (int32 i = 1; i < Count; ++i)
+	{
+		if (Stagger <= 0.0f || !GI)
+		{
+			PlayTrigger(EEgnisAudioTrigger::CardDraw);
+			continue;
+		}
+
+		FTimerHandle Handle;
+		GI->GetTimerManager().SetTimer(
+			Handle,
+			FTimerDelegate::CreateWeakLambda(this, [this]() { PlayTrigger(EEgnisAudioTrigger::CardDraw); }),
+			Stagger * i, false);
+	}
+}
+
 void UAudioManager::SetTimeRemainingRatio(float Ratio)
 {
 	if (!AudioData)
@@ -228,6 +256,8 @@ void UAudioManager::SetTimeRemainingRatio(float Ratio)
 		const bool bDown = TimeLevel < LastTimeLevel;
 		UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Temporizador nivel %d -> %d"), LastTimeLevel, TimeLevel);
 		LastTimeLevel = TimeLevel;
+		// El parametro TimeRemaining se manda ya, sin esperar al umbral de cambio, para que FMOD lo tenga bien cuando suene el momento
+		SetMusicParameter(AudioData->TimeRemainingParameter, Clamped);
 		PlayTrigger(bDown ? EEgnisAudioTrigger::TimerLevelDown : EEgnisAudioTrigger::TimerLevelUp);
 	}
 

@@ -27,7 +27,7 @@ public:
 	void GenerateDeck(const TArray<TSubclassOf<UBaseCard>>& SelectedCarts);
 	void InitializeDeck();	// Generar mazo para la batalla
 	void ResetDeck();	// Limpiar los mazo despues de cada batalla (Draw, Discarded y hand)
-	void DrawCard();
+	void DrawCard(bool bPlaySound = true);	// bPlaySound=false: el que llama ya se encarga del sonido (DrawCardAmount lo escalona)
 	void DrawCardAmount(int32 Amount);
 	void ShuffleDeck();
 	

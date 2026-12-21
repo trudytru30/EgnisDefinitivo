@@ -334,6 +334,11 @@ bool UEnemyCombatLibrary::EnemyDamageBuff(AEnemy* Caster, AEnemy* Receiver, floa
 	Receiver->AddDamageBuff(Percent, Turns, ReceiverAI && ReceiverAI->IsTurnActive());
 
 	Caster->NotifyAction(EEnemyActionType::DamageBuff, Receiver, Percent);
+
+	if (UAudioManager* AM = Caster->GetGameInstance()->GetSubsystem<UAudioManager>())
+	{
+		AM->PlayTrigger(EEgnisAudioTrigger::AttackBuffApplied, nullptr, Receiver);
+	}
 	
 	return true;
 }
@@ -382,6 +387,11 @@ float UEnemyCombatLibrary::EnemyHeal(AEnemy* Caster, ACharacterBase* Receiver)
 		*Caster->GetName(), Amount, *Receiver->GetName(), Receiver->GetCurrentHealth(), Receiver->GetMaxHealth());
 
 	Caster->NotifyAction(EEnemyActionType::Heal, Receiver, Amount);
+
+	if (UAudioManager* AM = Caster->GetGameInstance()->GetSubsystem<UAudioManager>())
+	{
+		AM->PlayTrigger(EEgnisAudioTrigger::CardHeal, nullptr, Receiver);
+	}
 
 	return Amount;
 }
@@ -804,10 +814,8 @@ bool UEnemyCombatLibrary::EnemyMoveToTile(AEnemy* Enemy, const FTileCoord& Targe
 	
 	Enemy->MoveAlongTiles(Path);
 
-	if (UAudioManager* AM = Enemy->GetGameInstance()->GetSubsystem<UAudioManager>())
-	{
-		AM->PlayTrigger(EEgnisAudioTrigger::EnemyMove, nullptr, Enemy);
-	}
+	// TODO: el sonido "Mover - Pieza enemiga" (EnemyMove) estaba aqui, al empezar a andar. Ahora suena al llegar
+	// a la casilla final, en AEnemy::TickBoardMove (Enemy.cpp), para que coincida con el aterrizaje.
 
 	UE_LOG(LogTemp, Log, TEXT("[EnemyMove] %s se mueve de (%d,%d) a (%d,%d): %d pasos de %d."),
 		*Enemy->GetName(), From.X, From.Y, Target.X, Target.Y, *StepsToTarget, Enemy->GetMoveRange());

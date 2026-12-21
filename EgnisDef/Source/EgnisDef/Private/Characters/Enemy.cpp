@@ -11,6 +11,7 @@
 #include "Characters/EnemyCombatLibrary.h"
 #include "Components/StatusEffectComponent.h"
 #include "FMODEvent.h"
+#include "Engine/GameInstance.h"
 #include "CoreAndSystems/CombatEnvironmentSubsystem.h"
 
 AEnemy::AEnemy()
@@ -54,6 +55,19 @@ void AEnemy::Tick(float DeltaTime)
 	if (IsMovingOnBoard()) TickBoardMove(DeltaTime);
 }
 
+// Sonido "Mover - Pieza enemiga": suena cuando la pieza llega a su casilla final
+static void PlayEnemyArrivalSound(AEnemy* Enemy)
+{
+	if (!Enemy) return;
+	if (UGameInstance* GI = Enemy->GetGameInstance())
+	{
+		if (UAudioManager* AM = GI->GetSubsystem<UAudioManager>())
+		{
+			AM->PlayTrigger(EEgnisAudioTrigger::EnemyMove, nullptr, Enemy);
+		}
+	}
+}
+
 void AEnemy::MoveAlongTiles(const TArray<FTileCoord>& Tiles)
 {
 	MovePoints.Reset();
@@ -64,6 +78,7 @@ void AEnemy::MoveAlongTiles(const TArray<FTileCoord>& Tiles)
 	if (SecondsPerTile <= 0.f || Tiles.Num() < 2 || !Board)
 	{
 		SnapToCurrentTile();
+		if (Tiles.Num() >= 2) PlayEnemyArrivalSound(this); // salto instantaneo: no hay animacion, suena igual
 		return;
 	}
 
@@ -102,6 +117,7 @@ void AEnemy::TickBoardMove(float DeltaTime)
 		MovePoints.Reset();
 		MoveDurations.Reset();
 		SnapToCurrentTile();
+		PlayEnemyArrivalSound(this);
 		OnEnemyArrived();
 		return;
 	}
