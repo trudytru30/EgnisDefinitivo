@@ -182,6 +182,7 @@ TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>>& UAudioDataAsset::GetTriggerMap
 	case EEgnisAudioTrigger::AllyDied:
 	case EEgnisAudioTrigger::EnemyDied:
 	case EEgnisAudioTrigger::StatusApplied:
+	case EEgnisAudioTrigger::AttackBuffApplied:
 		return CombatEvents;
 
 	case EEgnisAudioTrigger::CardShield:
@@ -192,6 +193,7 @@ TMap<EEgnisAudioTrigger, TObjectPtr<UFMODEvent>>& UAudioDataAsset::GetTriggerMap
 	case EEgnisAudioTrigger::TimeLow:
 	case EEgnisAudioTrigger::TimerLevelDown:
 	case EEgnisAudioTrigger::TimerLevelUp:
+	case EEgnisAudioTrigger::TimerFrozen:
 		return TimerEvents;
 
 	case EEgnisAudioTrigger::MapEntered:

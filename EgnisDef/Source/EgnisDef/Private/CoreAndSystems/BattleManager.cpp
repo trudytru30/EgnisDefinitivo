@@ -289,6 +289,10 @@ void UBattleManager::StartEnemyTurn()
 	if (UCombatTimerSubsystem* Timer = GetCombatTimer())
 	{
 		Timer->PauseTimer(TEXT("EnemyTurn"));
+
+		// El temporizador se congela al empezar el turno enemigo
+		if (UAudioManager* AM = GetWorld()->GetGameInstance()->GetSubsystem<UAudioManager>())
+			AM->PlayTrigger(EEgnisAudioTrigger::TimerFrozen);
 	}
 
 	// Gasta un turno a las casillas en llamas

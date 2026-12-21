@@ -109,4 +109,10 @@ enum class EEgnisAudioTrigger : uint8
 	ShieldBlocked UMETA(DisplayName = "Escudo - Bloquea el golpe"),
 	/** El escudo se rompe y deja pasar parte del dano: el personaje pierde vida. */
 	ShieldBroken UMETA(DisplayName = "Escudo - Se rompe"),
+
+	/** El temporizador se congela: empieza el turno enemigo y el tiempo se para. */
+	TimerFrozen UMETA(DisplayName = "Temporizador - Se congela"),
+
+	/** Un enemigo se sube el ataque (o se lo sube a un aliado suyo). Context = quien recibe el buff. */
+	AttackBuffApplied UMETA(DisplayName = "Buff - Sube el ataque"),
 };

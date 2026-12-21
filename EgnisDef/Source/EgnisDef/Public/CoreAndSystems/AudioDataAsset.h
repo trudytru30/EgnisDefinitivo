@@ -92,6 +92,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "2 Capas extra")
 	TMap<FName, TObjectPtr<UFMODEvent>> DialogueCueEvents;
 
+	// Segundos entre un sonido de "robar carta" y el siguiente cuando se roban varias a la vez. 0 = suenan todos juntos.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "1 Momentos|1 Interfaz y tablero", meta = (ClampMin = "0"))
+	float DrawCardStagger = 0.08f;
+
 	// Cuando el tiempo restante del combate baja de este valor (0 a 1) suena "Combate - Poco tiempo". 0 = nunca.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "1 Momentos|5 Temporizador", meta = (ClampMin = "0", ClampMax = "1"))
 	float LowTimeRatio = 0.2f;

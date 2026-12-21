@@ -49,6 +49,10 @@ public:
 	// Atajo: lanza un momento sin tener que buscar el AudioManager.
 	static void FireTrigger(const UObject* WorldContext, EEgnisAudioTrigger Trigger, AActor* Context = nullptr);
 
+	// Suena "Robar carta" Count veces, una cada Draw Card Stagger segundos (DA_Audio), para que robar varias cartas
+	// no suene como un solo golpe. La primera suena al momento.
+	void PlayCardDrawSounds(int32 Count);
+
 	// Elegir un nodo del mapa: el momento general y el sonido de ese tipo de nodo (Node Type Events)
 	void PlayNodeTypeSound(EMapNodeType NodeType);
 
