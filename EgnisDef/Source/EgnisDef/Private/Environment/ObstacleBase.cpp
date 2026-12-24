@@ -48,14 +48,30 @@ void AObstacleBase::BeginPlay()
 		return;
 	}
 
-	if (!Board->RegisterOccupant(CurrentTile, this))
+	const TArray<FTileCoord> Tiles = GetOccupiedTiles();
+	for (const FTileCoord& Tile : Tiles)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[%s] Could not register occupant at Tile (%d,%d)."),
-			*GetName(), CurrentTile.X, CurrentTile.Y);
-		return;
+		if (!Board->RegisterOccupant(Tile, this))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[%s] Could not register occupant at Tile (%d,%d)."),
+				*GetName(), Tile.X, Tile.Y);
+			for (const FTileCoord& Registered : Tiles)
+			{
+				Board->UnregisterOccupant(Registered, this);
+			}
+			return;
+		}
 	}
 
-	FVector NewLocation = Board->TileToWorldCenter(CurrentTile);
+	FTileCoord Min = Tiles[0];
+	FTileCoord Max = Tiles[0];
+	for (const FTileCoord& Tile : Tiles)
+	{
+		Min = FTileCoord(FMath::Min(Min.X, Tile.X), FMath::Min(Min.Y, Tile.Y));
+		Max = FTileCoord(FMath::Max(Max.X, Tile.X), FMath::Max(Max.Y, Tile.Y));
+	}
+
+	FVector NewLocation = (Board->TileToWorldCenter(Min) + Board->TileToWorldCenter(Max)) * 0.5f;
 	NewLocation.Z = GetActorLocation().Z;
 	SetActorLocation(NewLocation);
 }
@@ -66,8 +82,31 @@ void AObstacleBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 	if (Board)
 	{
-		Board->UnregisterOccupant(CurrentTile, this);
+		for (const FTileCoord& Tile : GetOccupiedTiles())
+		{
+			Board->UnregisterOccupant(Tile, this);
+		}
 	}
+}
+
+TArray<FTileCoord> AObstacleBase::GetOccupiedTiles() const
+{
+	return BigObstacleTiles.Num() > 0 ? BigObstacleTiles : TArray<FTileCoord>{ CurrentTile };
+}
+
+FTileCoord AObstacleBase::GetClosestTile(const FTileCoord& From) const
+{
+	const auto DistanceTo = [&From](const FTileCoord& Tile) { return FMath::Abs(Tile.X - From.X) + FMath::Abs(Tile.Y - From.Y); };
+
+	FTileCoord Closest = CurrentTile;
+	for (const FTileCoord& Tile : BigObstacleTiles)
+	{
+		if (DistanceTo(Tile) < DistanceTo(Closest))
+		{
+			Closest = Tile;
+		}
+	}
+	return Closest;
 }
 
 void AObstacleBase::ApplyDamage(float Amount)

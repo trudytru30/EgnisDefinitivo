@@ -63,7 +63,7 @@ void UDeckManager::ShuffleDeck()
 
 // Robar cartas mediante habilidades
 //Recorre drawPile e intercambia
-void UDeckManager::DrawCard()
+void UDeckManager::DrawCard(bool bPlaySound)
 {
 	if (DrawPile.Num() <= 0)
 	{
@@ -89,17 +89,29 @@ void UDeckManager::DrawCard()
 		DrawnCard->NotifyHandEnter(nullptr);
 	}
 
-	if (UAudioManager* AM = GetWorld()->GetGameInstance()->GetSubsystem<UAudioManager>()) 
-		AM->PlayTrigger(EEgnisAudioTrigger::CardDraw);
+	if (bPlaySound)
+	{
+		if (UAudioManager* AM = GetWorld()->GetGameInstance()->GetSubsystem<UAudioManager>()) 
+			AM->PlayTrigger(EEgnisAudioTrigger::CardDraw);
+	}
 	OnHandChanged.Broadcast();
 }
 
 // Robar cartas (con habilidades)
 void UDeckManager::DrawCardAmount(int32 Amount)
 {
+	const int32 HandBefore = Hand.Num();
 	for (int32 i = 0; i < Amount; i++)
 	{
-		DrawCard();
+		DrawCard(false);
+	}
+
+	// Un sonido por carta que de verdad ha entrado en la mano, escalonados (Draw Card Stagger en DA_Audio)
+	const int32 Drawn = Hand.Num() - HandBefore;
+	if (Drawn > 0)
+	{
+		if (UAudioManager* AM = GetWorld()->GetGameInstance()->GetSubsystem<UAudioManager>())
+			AM->PlayCardDrawSounds(Drawn);
 	}
 }
 

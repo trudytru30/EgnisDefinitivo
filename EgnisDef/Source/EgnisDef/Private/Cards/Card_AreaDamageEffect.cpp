@@ -29,6 +29,7 @@ void UCard_AreaDamageEffect::Execute_Tile(ACharacterBase* Self, FVector Location
 	AreaTiles.Add(CenterTile);
 
 	int32 HitCount = 0;
+	TSet<AObstacleBase*> DamagedObstacles;
 	
 	const float BaseDamage = UEgnisCombatLibrary::GetAttackPower(Self) * DamageMultiplier;
 	
@@ -64,6 +65,11 @@ void UCard_AreaDamageEffect::Execute_Tile(ACharacterBase* Self, FVector Location
 
 		if (AObstacleBase* Obstacle = Cast<AObstacleBase>(Occupant))
 		{
+			if (DamagedObstacles.Contains(Obstacle))
+			{
+				continue;
+			}
+			DamagedObstacles.Add(Obstacle);
 			Obstacle->ApplyDamage(BaseDamage);
 			HitCount++;
 		}

@@ -49,6 +49,10 @@ public:
 	// Atajo: lanza un momento sin tener que buscar el AudioManager.
 	static void FireTrigger(const UObject* WorldContext, EEgnisAudioTrigger Trigger, AActor* Context = nullptr);
 
+	// Suena "Robar carta" Count veces, una cada Draw Card Stagger segundos (DA_Audio), para que robar varias cartas
+	// no suene como un solo golpe. La primera suena al momento.
+	void PlayCardDrawSounds(int32 Count);
+
 	// Elegir un nodo del mapa: el momento general y el sonido de ese tipo de nodo (Node Type Events)
 	void PlayNodeTypeSound(EMapNodeType NodeType);
 
@@ -163,6 +167,9 @@ private:
 
 	// True si "Poco tiempo" ya ha sonado en este combate (se reinicia al subir el tiempo por encima del umbral)
 	bool bLowTimeFired = false;
+
+	// Ultimo nivel del temporizador (4 = 100-75%, 3 = 75-50%, 2 = 50-25%, 1 = 25-0%). 0 = aun sin medir en este combate
+	int32 LastTimeLevel = 0;
 	
 	UPROPERTY()
 	TObjectPtr<UAudioDataAsset> AudioData;
@@ -173,6 +180,12 @@ private:
 	// Instancia del evento de musica que esta sonando (vacia si no suena). Puntero compartido para no tener
 	// que incluir los headers de FMOD en este header.
 	TSharedPtr<FFMODEventInstance> FMODMusicInstance;
+
+	// Instancia del evento de ambiente (vacia si no suena)
+	TSharedPtr<FFMODEventInstance> FMODAmbienceInstance;
+
+	// Arranca el ambiente si no suena ya. Lo llama StartFMODMusic
+	void StartFMODAmbience();
 	
 	// Ultimo valor enviado a cada parametro global (para no repetir envios)
 	TMap<FName, float> LastMusicParameterValues;

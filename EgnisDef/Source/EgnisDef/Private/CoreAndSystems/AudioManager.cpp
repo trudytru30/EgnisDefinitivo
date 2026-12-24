@@ -8,6 +8,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 
 void UAudioManager::SetAudioData(UAudioDataAsset* Data)
 {
@@ -19,6 +20,12 @@ void UAudioManager::PlayTrigger(EEgnisAudioTrigger Trigger, UFMODEvent* Override
 {
 	OnAudioTrigger.Broadcast(Trigger, Context);
 	UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Trigger %s"), *UEnum::GetValueAsString(Trigger));
+
+	// Combate nuevo: el nivel del temporizador se vuelve a medir desde cero (asi no suena "sube de nivel" al empezar)
+	if (Trigger == EEgnisAudioTrigger::CombatStart)
+	{
+		LastTimeLevel = 0;
+	}
 
 	// Reglas de musica: parametros globales de FMOD que cambian cuando ocurre este momento
 	if (AudioData)
@@ -88,8 +95,28 @@ void UAudioManager::PlayTrigger(EEgnisAudioTrigger Trigger, UFMODEvent* Override
 	}
 }
 
+void UAudioManager::StartFMODAmbience()
+{
+	// Ya suena o no hay evento de ambiente configurado: no se hace nada
+	if (!AudioData || !IsValid(AudioData->AmbienceEvent))
+	{
+		return;
+	}
+	if (FMODAmbienceInstance.IsValid() && UFMODBlueprintStatics::EventInstanceIsValid(*FMODAmbienceInstance))
+	{
+		return;
+	}
+
+	FMODAmbienceInstance = MakeShared<FFMODEventInstance>(
+		UFMODBlueprintStatics::PlayEvent2D(GetGameInstance(), AudioData->AmbienceEvent, true));
+	UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Ambiente FMOD arrancado: %s"), *AudioData->AmbienceEvent->GetName());
+}
+
 void UAudioManager::StartFMODMusic()
 {
+	// El ambiente va con la musica: se arranca aqui, antes de la comprobacion de abajo, para que no dependa de si la musica ya sonaba
+	StartFMODAmbience();
+
 	// Ya suena: no se reinicia. La instancia se invalida sola si el evento termina o se corta.
 	if (FMODMusicInstance.IsValid() && UFMODBlueprintStatics::EventInstanceIsValid(*FMODMusicInstance))
 	{
@@ -114,6 +141,11 @@ void UAudioManager::StopFMODMusic()
 		// Release = true: ademas de parar el evento, libera la instancia
 		UFMODBlueprintStatics::EventInstanceStop(*FMODMusicInstance, true);
 		FMODMusicInstance.Reset();
+	}
+	if (FMODAmbienceInstance.IsValid())
+	{
+		UFMODBlueprintStatics::EventInstanceStop(*FMODAmbienceInstance, true);
+		FMODAmbienceInstance.Reset();
 	}
 }
 
@@ -175,6 +207,33 @@ void UAudioManager::SetUnitsAlive(int32 Allies, int32 Enemies)
 	}
 }
 
+void UAudioManager::PlayCardDrawSounds(int32 Count)
+{
+	if (Count <= 0)
+	{
+		return;
+	}
+
+	PlayTrigger(EEgnisAudioTrigger::CardDraw);
+
+	const float Stagger = AudioData ? AudioData->DrawCardStagger : 0.0f;
+	UGameInstance* GI = GetGameInstance();
+	for (int32 i = 1; i < Count; ++i)
+	{
+		if (Stagger <= 0.0f || !GI)
+		{
+			PlayTrigger(EEgnisAudioTrigger::CardDraw);
+			continue;
+		}
+
+		FTimerHandle Handle;
+		GI->GetTimerManager().SetTimer(
+			Handle,
+			FTimerDelegate::CreateWeakLambda(this, [this]() { PlayTrigger(EEgnisAudioTrigger::CardDraw); }),
+			Stagger * i, false);
+	}
+}
+
 void UAudioManager::SetTimeRemainingRatio(float Ratio)
 {
 	if (!AudioData)
@@ -184,6 +243,23 @@ void UAudioManager::SetTimeRemainingRatio(float Ratio)
 
 	const float Clamped = FMath::Clamp(Ratio, 0.0f, 1.0f);
 	SetMusicParameterIfChanged(AudioData->TimeRemainingParameter, Clamped);
+
+	// Niveles del temporizador: 4 tramos de 25%. Suena un momento cada vez que se cambia de tramo
+	const int32 TimeLevel = FMath::Clamp(FMath::CeilToInt(Clamped * 4.0f), 1, 4);
+	if (LastTimeLevel == 0)
+	{
+		// Primera medida del combate: solo se guarda
+		LastTimeLevel = TimeLevel;
+	}
+	else if (TimeLevel != LastTimeLevel)
+	{
+		const bool bDown = TimeLevel < LastTimeLevel;
+		UE_LOG(LogTemp, Log, TEXT("[AudioManager]: Temporizador nivel %d -> %d"), LastTimeLevel, TimeLevel);
+		LastTimeLevel = TimeLevel;
+		// El parametro TimeRemaining se manda ya, sin esperar al umbral de cambio, para que FMOD lo tenga bien cuando suene el momento
+		SetMusicParameter(AudioData->TimeRemainingParameter, Clamped);
+		PlayTrigger(bDown ? EEgnisAudioTrigger::TimerLevelDown : EEgnisAudioTrigger::TimerLevelUp);
+	}
 
 	// "Poco tiempo": una vez al bajar del umbral; se rearma si el tiempo vuelve a subir (tiempo extra o combate nuevo)
 	if (AudioData->LowTimeRatio > 0.f)
@@ -218,6 +294,19 @@ void UAudioManager::SetMapNodeType(EMapNodeType NodeType)
 
 void UAudioManager::SendMapNodeType(EMapNodeType NodeType)
 {
+	// El AudioDataAsset traduce cada tipo de nodo a un valor de musica (Node Type Music Values); -1 = no mandar nada
+	if (AudioData)
+	{
+		if (const int32* Mapped = AudioData->NodeTypeMusicValues.Find(NodeType))
+		{
+			if (*Mapped >= 0)
+			{
+				SendMusicStateValue(static_cast<float>(*Mapped));
+			}
+			return;
+		}
+	}
+	// Sin tabla: el numero del tipo de nodo tal cual (comportamiento anterior)
 	SendMusicStateValue(static_cast<float>(static_cast<int32>(NodeType)));
 }
 

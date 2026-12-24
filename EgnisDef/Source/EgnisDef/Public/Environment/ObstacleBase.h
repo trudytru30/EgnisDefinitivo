@@ -56,6 +56,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Grid")
 	FTileCoord CurrentTile;
 
+	UPROPERTY(BlueprintReadOnly, Category="Grid", meta=(ToolTip="Todas sus casillas si ocupa mas de una (lo rellena el tablero). Vacio = solo CurrentTile"))
+	TArray<FTileCoord> BigObstacleTiles;
+
+	UFUNCTION(BlueprintPure, Category="Grid")
+	TArray<FTileCoord> GetOccupiedTiles() const;
+
+	UFUNCTION(BlueprintPure, Category="Grid")
+	FTileCoord GetClosestTile(const FTileCoord& From) const;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obstacle")
 	bool bDestructible = false;
 

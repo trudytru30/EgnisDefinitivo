@@ -33,5 +33,7 @@ public class EgnisEditor : ModuleRules
                 "EgnisDef"
             }
         );
+        // BaseCard.h incluye CoreAndSystems/ColorType.h, que esta en Private de EgnisDef
+        PrivateIncludePaths.Add(ModuleDirectory + "/../EgnisDef/Private");
     }
 }

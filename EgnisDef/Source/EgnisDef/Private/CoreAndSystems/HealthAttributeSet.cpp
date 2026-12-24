@@ -66,6 +66,17 @@ bool UHealthAttributeSet::PreGameplayEffectExecute(FGameplayEffectModCallbackDat
 		SetShield(GetShield() - Absorbed);
 		// Lo absorbido se le quita al daño: si el escudo lo cubre todo, queda en 0 y Health no cambia
 		Data.EvaluatedData.Magnitude += Absorbed;
+
+		// Sonido de escudo: si lo absorbe todo, el escudo bloquea el golpe; si no, se rompe y deja pasar el resto
+		AActor* ShieldAvatar = Data.Target.AbilityActorInfo.IsValid() ? Data.Target.AbilityActorInfo->AvatarActor.Get() : nullptr;
+		if (ACharacterBase* ShieldOwner = Cast<ACharacterBase>(ShieldAvatar))
+		{
+			if (UAudioManager* AM = ShieldOwner->GetGameInstance()->GetSubsystem<UAudioManager>())
+			{
+				AM->PlayTrigger(Absorbed >= Damage ? EEgnisAudioTrigger::ShieldBlocked : EEgnisAudioTrigger::ShieldBroken,
+					nullptr, ShieldOwner);
+			}
+		}
 	}
 
 	return true;
